@@ -457,6 +457,19 @@ class IMEService :
         super.onUpdateExtractingVisibility(ei)
     }
 
+    // Leave out the action button next to the typed text on a round screen, where it takes width
+    // the text needs, unless the keyboard's return key can't do the same. Android still shows it
+    // when the app gives the action its own label.
+    override fun onUpdateExtractingViews(ei: EditorInfo) {
+        if (watch &&
+            resources.configuration.isScreenRound &&
+            (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0
+        ) {
+            ei.imeOptions = ei.imeOptions or EditorInfo.IME_FLAG_NO_ACCESSORY_ACTION
+        }
+        super.onUpdateExtractingViews(ei)
+    }
+
     fun didCursorMove(): Boolean = cursorMoved
 
     fun ignoreNextCursorMove() {
