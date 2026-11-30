@@ -249,6 +249,18 @@ class EmojiSearchEntry(
     }
 
     private companion object {
+        // The words of an emoji's name or shortcode, which a query's words must start. The
+        // regex matches the runs of characters between words: anything but letters (\p{L}, any
+        // script), digits (\p{N}) and apostrophes (’ or '), which stay inside a word. So:
+        //   "red heart"           -> red, heart
+        //   "heart_eyes"          -> heart, eyes          (shortcodes' _ splits)
+        //   "man: red hair"       -> man, red, hair       (punctuation splits)
+        //   "T-Rex"               -> T, Rex               (so does a hyphen)
+        //   "one o’clock"         -> one, o’clock         (an apostrophe doesn't)
+        //   "flag: Côte d’Ivoire" -> flag, Côte, d’Ivoire (accented letters are letters)
+        //   "keycap: 10"          -> keycap, 10
+        //   "+1"                  -> 1                    (symbols are never words)
+        //   "keycap: #"           -> keycap
         fun searchWords(text: String) = text.split(Regex("[^\\p{L}\\p{N}’']+")).filter { it.isNotEmpty() }
     }
 }
