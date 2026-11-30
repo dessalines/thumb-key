@@ -608,12 +608,6 @@ fun SketchSearch(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface),
     ) {
-        SearchBar(
-            field = field,
-            query = search.query,
-            hint = stringResource(R.string.sketch_search_hint),
-            onClose = onClose,
-        )
         LazyColumn(modifier = Modifier.height(height)) {
             if (charset != null && rows.isEmpty()) {
                 item { NoMatches(stringResource(R.string.sketch_no_matches)) }
@@ -627,6 +621,12 @@ fun SketchSearch(
                 }
             }
         }
+        SearchBar(
+            field = field,
+            query = search.query,
+            hint = stringResource(R.string.sketch_search_hint),
+            onClose = onClose,
+        )
     }
 }
 

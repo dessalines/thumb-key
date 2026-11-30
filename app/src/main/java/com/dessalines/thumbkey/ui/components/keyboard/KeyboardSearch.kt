@@ -115,8 +115,9 @@ internal fun rememberRedirectedField(
 private fun queryWords(query: String) = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 
 /**
- * A search's top bar: back, then the field the keys type into, then clear once there's a query
- * or, while there's none, back again on the right.
+ * A search's bar, under its results and just above the keys, in thumb's reach: back, then
+ * the field the keys type into, then clear once there's a query or, while there's none, back
+ * again on the right.
  */
 @Composable
 internal fun SearchBar(
@@ -313,12 +314,6 @@ fun EmojiSearch(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface),
     ) {
-        SearchBar(
-            field = field,
-            query = state.query,
-            hint = stringResource(R.string.emoji_search_hint),
-            onClose = onClose,
-        )
         Box(modifier = Modifier.height(height)) {
             when {
                 index == null -> {}
@@ -353,6 +348,12 @@ fun EmojiSearch(
                 }
             }
         }
+        SearchBar(
+            field = field,
+            query = state.query,
+            hint = stringResource(R.string.emoji_search_hint),
+            onClose = onClose,
+        )
     }
 }
 
@@ -400,12 +401,6 @@ fun ClipboardSearch(
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        SearchBar(
-            field = field,
-            query = state.query,
-            hint = stringResource(R.string.clipboard_search_hint),
-            onClose = onClose,
-        )
         Box(modifier = Modifier.height(height)) {
             if (results.isEmpty()) {
                 NoMatches(stringResource(R.string.clipboard_search_no_matches))
@@ -431,5 +426,11 @@ fun ClipboardSearch(
                 }
             }
         }
+        SearchBar(
+            field = field,
+            query = state.query,
+            hint = stringResource(R.string.clipboard_search_hint),
+            onClose = onClose,
+        )
     }
 }
