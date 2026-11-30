@@ -369,6 +369,8 @@ fun KeyboardScreen(
                             ),
                 ) {
                     val emojiPickerHeight = Dp((keyHeight * (emojiModeLayout.arr.size - 1)) - (keyPadding * 2))
+                    // The picker, or its search results, under the search field
+                    val emojiListHeight = emojiPickerHeight - SEARCH_ENTRY_FIELD_HEIGHT
                     Box(
                         modifier =
                             Modifier
@@ -412,13 +414,13 @@ fun KeyboardScreen(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .height(emojiPickerHeight - SEARCH_ENTRY_FIELD_HEIGHT),
+                                            .height(emojiListHeight),
                                 )
                             } else {
                                 // Filtered by the search's query, kept after Enter in the search
                                 EmojiSearchResults(
                                     query = emojiQuery,
-                                    height = emojiPickerHeight - SEARCH_ENTRY_FIELD_HEIGHT,
+                                    height = emojiListHeight,
                                     vibrateOnTap = vibrateOnTap,
                                     soundOnTap = soundOnTap,
                                     onPick = { ctx.currentInputConnection.commitText(it, 1) },
@@ -572,6 +574,8 @@ fun KeyboardScreen(
                     }
                 }
             } else {
+                // The emoji picker, or its search results, under the search field
+                val emojiListHeight = keyboardHeight - SEARCH_ENTRY_FIELD_HEIGHT
                 Row(
                     modifier =
                         Modifier
@@ -634,13 +638,13 @@ fun KeyboardScreen(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .height(keyboardHeight - SEARCH_ENTRY_FIELD_HEIGHT),
+                                            .height(emojiListHeight),
                                 )
                             } else {
                                 // Filtered by the search's query, kept after Enter in the search
                                 EmojiSearchResults(
                                     query = emojiQuery,
-                                    height = keyboardHeight - SEARCH_ENTRY_FIELD_HEIGHT,
+                                    height = emojiListHeight,
                                     vibrateOnTap = vibrateOnTap,
                                     soundOnTap = soundOnTap,
                                     onPick = { ctx.currentInputConnection.commitText(it, 1) },
@@ -1265,13 +1269,16 @@ fun KeyboardScreen(
             }
         }
 
+        // A search's results, above the search bar and the keys
+        val searchResultsHeight = Dp(keyHeight * 2)
+
         if (search.target == KeyboardSearchTarget.SKETCH) {
             // Sketch mode's search, typed with the layout's keys below it
             Column {
                 SketchSearch(
                     state = sketch,
                     search = search,
-                    height = Dp(keyHeight * 2),
+                    height = searchResultsHeight,
                     vibrateOnTap = vibrateOnTap,
                     soundOnTap = soundOnTap,
                     onPick = { text ->
@@ -1293,7 +1300,7 @@ fun KeyboardScreen(
             Column {
                 EmojiSearch(
                     state = search,
-                    height = Dp(keyHeight * 2),
+                    height = searchResultsHeight,
                     vibrateOnTap = vibrateOnTap,
                     soundOnTap = soundOnTap,
                     onPick = { emoji ->
@@ -1314,7 +1321,7 @@ fun KeyboardScreen(
                 ClipboardSearch(
                     state = search,
                     clipboardItems = clipboardItems,
-                    height = Dp(keyHeight * 2),
+                    height = searchResultsHeight,
                     keyPadding = keyPadding,
                     cornerRadius = cornerRadius,
                     vibrateOnTap = vibrateOnTap,
