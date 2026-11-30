@@ -154,7 +154,7 @@ fun KeyboardScreen(
         }
     }
 
-    // Closing a search goes back to the screen it searches. The system's Back does it too.
+    // Closing a search goes back to the screen it searches
     val closeSearch: () -> Unit = {
         search.target?.let { target ->
             search.target = null
@@ -166,10 +166,15 @@ fun KeyboardScreen(
                 }
         }
     }
+    // The system's Back leaves a search for the main keyboard
     DisposableEffect(ctx) {
-        ctx.closeSearch = closeSearch
-        onDispose { ctx.closeSearch = null }
+        ctx.backFromSearch = {
+            search.target = null
+            mode = KeyboardMode.MAIN
+        }
+        onDispose { ctx.backFromSearch = null }
     }
+    LaunchedEffect(search.target != null) { ctx.setBackLeavesSearch(search.target != null) }
 
     // TODO get rid of this crap
     val lastAction = remember { mutableStateOf<Pair<KeyAction, TimeMark>?>(null) }

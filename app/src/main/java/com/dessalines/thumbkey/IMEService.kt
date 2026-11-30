@@ -1,11 +1,14 @@
 package com.dessalines.thumbkey
 
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.util.Log
 import android.view.KeyEvent
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -89,20 +92,42 @@ class IMEService :
     val sketchState = SketchState(searchState)
     private var clipboardManager: ThumbKeyClipboardManager? = null
 
-    // Closes the open search, set by KeyboardScreen
-    var closeSearch: (() -> Unit)? = null
+    // Leaves the open search for the main keyboard, set by KeyboardScreen. The system's Back
+    // does this while a search is open, instead of hiding the keyboard.
+    var backFromSearch: (() -> Unit)? = null
 
-    // Whether the system's Back went down while a search was open, so its release closes it
-    private var backClosesSearch = false
+    // Android 13+ sends the back gesture, and Back, to this callback while it's registered.
+    // Older versions send Back to onKeyDown and onKeyUp.
+    private val searchBackCallback by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            OnBackInvokedCallback { backFromSearch?.invoke() }
+        } else {
+            null
+        }
+    }
 
-    // While the keyboard is shown it gets Back before the app (on Android 13+, the back gesture
-    // reaches it as Back too). With a search open, Back closes the search, not the keyboard.
+    // Whether the system's Back went down while a search was open, so its release leaves it
+    private var backLeavesSearch = false
+
+    /** Makes the system's Back leave the search while one is open, set by KeyboardScreen. */
+    fun setBackLeavesSearch(searchOpen: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val dispatcher = window?.window?.onBackInvokedDispatcher ?: return
+        val callback = searchBackCallback as OnBackInvokedCallback
+        if (searchOpen) {
+            // Registered after the keyboard's own, so it comes first
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        } else {
+            dispatcher.unregisterOnBackInvokedCallback(callback)
+        }
+    }
+
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && searchState.target != null && closeSearch != null) {
-            backClosesSearch = true
+        if (keyCode == KeyEvent.KEYCODE_BACK && searchState.target != null && backFromSearch != null) {
+            backLeavesSearch = true
             return true
         }
         return super.onKeyDown(keyCode, event)
@@ -112,9 +137,9 @@ class IMEService :
         keyCode: Int,
         event: KeyEvent,
     ): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && backClosesSearch) {
-            backClosesSearch = false
-            if (!event.isCanceled) closeSearch?.invoke()
+        if (keyCode == KeyEvent.KEYCODE_BACK && backLeavesSearch) {
+            backLeavesSearch = false
+            if (!event.isCanceled) backFromSearch?.invoke()
             return true
         }
         return super.onKeyUp(keyCode, event)
@@ -226,6 +251,10 @@ class IMEService :
         // Running after it would let the processor write its pending text a second time.
         currentKeyboardDefinition?.settings?.textProcessor?.handleFinishInput(this)
         super.onFinishInputView(finishingInput)
+        // Hiding the keyboard closes any search, so it opens on the keys next time
+        setInputRedirect(null)
+        searchState.target = null
+        setBackLeavesSearch(false)
     }
 
     private var ignoreCursorMove: Boolean = false
