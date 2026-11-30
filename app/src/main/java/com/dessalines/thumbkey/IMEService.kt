@@ -88,7 +88,7 @@ class IMEService :
     // and opened again
     val searchState = KeyboardSearchState()
 
-    // Sketch mode's drawing, kept the same way
+    // Sketch mode's drawing, kept while the keyboard is closed and opened again
     val sketchState = SketchState(searchState)
     private var clipboardManager: ThumbKeyClipboardManager? = null
 
