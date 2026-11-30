@@ -186,10 +186,19 @@ fun KeyboardScreen(
         }
     }
 
+    // The system's Back reaches IMEService, not this screen, but only this screen can close a
+    // search. So hand the service closeSearch for it to call on Back during a search, and take
+    // it back when this screen leaves, so the service never calls into a screen that's gone.
+    // Keyed on the service, so this runs once: closeSearch only touches state that lives as
+    // long as this screen, so the first one stays valid.
     DisposableEffect(ctx) {
         ctx.backFromSearch = closeSearch
         onDispose { ctx.backFromSearch = null }
     }
+
+    // Take Back over only while a search is open. Otherwise Back must keep hiding the keyboard.
+    // Keyed on whether one is open, not on which, so going from one search to another doesn't
+    // run it again. See IMEService.setBackLeavesSearch.
     LaunchedEffect(search.target != null) { ctx.setBackLeavesSearch(search.target != null) }
 
     // TODO get rid of this crap

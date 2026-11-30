@@ -92,8 +92,9 @@ class IMEService :
     val sketchState = SketchState(searchState)
     private var clipboardManager: ThumbKeyClipboardManager? = null
 
-    // Leaves the open search for the main keyboard, set by KeyboardScreen. The system's Back
-    // does this while a search is open, instead of hiding the keyboard.
+    // Leaves the open search for the main keyboard. The system's Back calls it while a search is
+    // open, instead of hiding the keyboard. Only KeyboardScreen can change its own state, so it
+    // sets this while it's shown.
     var backFromSearch: (() -> Unit)? = null
 
     // Android 13+ sends the back gesture, and Back, to this callback while it's registered.
@@ -109,7 +110,13 @@ class IMEService :
     // Whether the system's Back went down while a search was open, so its release leaves it
     private var backLeavesSearch = false
 
-    /** Makes the system's Back leave the search while one is open, set by KeyboardScreen. */
+    /**
+     * Makes the system's Back leave the search while one is open. KeyboardScreen calls this
+     * whenever a search opens or closes. While `searchBackCallback` is registered, it gets Back
+     * instead of the keyboard's default handler, which hides the keyboard, so it's registered
+     * only during a search. Below Android 13 there's nothing to register: onKeyDown and onKeyUp
+     * check for an open search themselves.
+     */
     fun setBackLeavesSearch(searchOpen: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = window?.window?.onBackInvokedDispatcher ?: return
