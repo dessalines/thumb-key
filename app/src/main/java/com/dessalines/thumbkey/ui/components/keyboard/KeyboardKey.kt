@@ -5,11 +5,9 @@ import android.os.Build
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -55,11 +54,13 @@ import com.dessalines.thumbkey.utils.CircularDirection
 import com.dessalines.thumbkey.utils.CircularDragAction
 import com.dessalines.thumbkey.utils.FontSizeVariant
 import com.dessalines.thumbkey.utils.KeyAction
+import com.dessalines.thumbkey.utils.KeyAnimationType
 import com.dessalines.thumbkey.utils.KeyC
 import com.dessalines.thumbkey.utils.KeyDisplay
 import com.dessalines.thumbkey.utils.KeyItemC
 import com.dessalines.thumbkey.utils.KeyboardDefinitionSettings
 import com.dessalines.thumbkey.utils.KeyboardPosition
+import com.dessalines.thumbkey.utils.ReleasedKeyFeedback
 import com.dessalines.thumbkey.utils.Selection
 import com.dessalines.thumbkey.utils.SlideType
 import com.dessalines.thumbkey.utils.SwipeDirection
@@ -76,6 +77,7 @@ import com.dessalines.thumbkey.utils.nextWordAfterCursor
 import com.dessalines.thumbkey.utils.performKeyAction
 import com.dessalines.thumbkey.utils.previousWordBeforeCursor
 import com.dessalines.thumbkey.utils.pxToSp
+import com.dessalines.thumbkey.utils.sendDownUpKeyEvent
 import com.dessalines.thumbkey.utils.slideCursorDistance
 import com.dessalines.thumbkey.utils.startSelection
 import com.dessalines.thumbkey.utils.swipeDirection
@@ -109,6 +111,7 @@ fun KeyboardKey(
     lastAction: MutableState<Pair<KeyAction, TimeMark>?>,
     animationHelperSpeed: Int,
     animationSpeed: Int,
+    keyAnimationType: KeyAnimationType = KeyAnimationType.SlideFromTop,
     autoCapitalize: Boolean,
     keyboardSettings: KeyboardDefinitionSettings,
     spacebarMultiTaps: Boolean,
@@ -173,7 +176,7 @@ fun KeyboardKey(
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val isDragged = remember { mutableStateOf(false) }
-    val releasedKey = remember { mutableStateOf<String?>(null) }
+    val releasedFeedback = remember { mutableStateOf<ReleasedKeyFeedback?>(null) }
 
     var tapCount by remember { mutableIntStateOf(0) }
     val tapActions =
@@ -263,8 +266,7 @@ fun KeyboardKey(
             if (slideHoldReturnDetected) {
                 if (dir == SwipeDirection.RIGHT) nextWordAfterCursor(ime) else previousWordBeforeCursor(ime)
             } else {
-                ime.currentInputConnection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
-                ime.currentInputConnection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+                sendDownUpKeyEvent(ime.currentInputConnection, keyCode)
             }
             tickCount++
             slideHoldTickCount = tickCount
@@ -285,8 +287,7 @@ fun KeyboardKey(
             if (slideHoldReturnDetected) {
                 deleteWordBeforeCursor(ime)
             } else {
-                ime.currentInputConnection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
-                ime.currentInputConnection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+                sendDownUpKeyEvent(ime.currentInputConnection, KeyEvent.KEYCODE_DEL)
             }
             tickCount++
             slideHoldTickCount = tickCount
@@ -381,19 +382,6 @@ fun KeyboardKey(
         Modifier
             .height(keyHeight.dp)
             .width(keyWidth.dp * key.widthMultiplier)
-            .padding(keyPadding.dp)
-            .clip(RoundedCornerShape(keyRadius.dp))
-            .then(
-                if (keyBorderWidth > 0.0) {
-                    Modifier.border(
-                        keyBorderWidth.dp,
-                        keyBorderColour,
-                        shape = RoundedCornerShape(keyRadius.dp),
-                    )
-                } else {
-                    (Modifier)
-                },
-            ).background(color = backgroundColor)
             // Note: pointerInput has a delay when switching keyboards, so you must use this
             .combinedClickable(
                 interactionSource = interactionSource,
@@ -433,7 +421,7 @@ fun KeyboardKey(
                         onKeyEvent = onKeyEvent,
                         onSketchAction = onSketchAction,
                     )
-                    doneKeyAction(scope, action, isDragged, releasedKey, animationHelperSpeed)
+                    doneKeyAction(action, isDragged, releasedFeedback)
                 },
                 onLongClick = {
                     key.longPress?.let { action ->
@@ -457,7 +445,7 @@ fun KeyboardKey(
                             onKeyEvent = onKeyEvent,
                             onSketchAction = onSketchAction,
                         )
-                        doneKeyAction(scope, action, isDragged, releasedKey, animationHelperSpeed)
+                        doneKeyAction(action, isDragged, releasedFeedback)
                         if (vibrateOnTap) {
                             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                         }
@@ -510,23 +498,30 @@ fun KeyboardKey(
                                     selection = startSelection(ime)
                                 }
 
-                                val cursorMovement =
-                                    slideCursorDistance(offsetX, timeOfLastAccelerationInput, slideCursorMovementMode, slideSensitivity)
-                                timeOfLastAccelerationInput = System.currentTimeMillis()
-                                if (cursorMovement >= 1 || cursorMovement <= -1) {
-                                    if (cursorMovement < 0.00) {
-                                        selection.left(abs(cursorMovement))
-                                    } else {
-                                        selection.right(abs(cursorMovement))
+                                if (selection.active) {
+                                    val cursorMovement =
+                                        slideCursorDistance(
+                                            offsetX,
+                                            timeOfLastAccelerationInput,
+                                            slideCursorMovementMode,
+                                            slideSensitivity,
+                                        )
+                                    timeOfLastAccelerationInput = System.currentTimeMillis()
+                                    if (cursorMovement >= 1 || cursorMovement <= -1) {
+                                        if (cursorMovement < 0.00) {
+                                            selection.left(abs(cursorMovement))
+                                        } else {
+                                            selection.right(abs(cursorMovement))
+                                        }
+                                        ime.currentInputConnection.setSelection(
+                                            selection.selectionStart,
+                                            selection.selectionEnd,
+                                        )
+                                        // reset offsetX, do not reset offsetY when sliding, it will break selecting
+                                        offsetX = 0f
+                                        // selection has changed; give feedback
+                                        if (vibrateOnSlide) view.performHapticFeedback(slideHapticConstant)
                                     }
-                                    ime.currentInputConnection.setSelection(
-                                        selection.start,
-                                        selection.end,
-                                    )
-                                    // reset offsetX, do not reset offsetY when sliding, it will break selecting
-                                    offsetX = 0f
-                                    // selection has changed; give feedback
-                                    if (vibrateOnSlide) view.performHapticFeedback(slideHapticConstant)
                                 }
                             } else if ((
                                     slideSpacebarDeadzoneEnabled &&
@@ -560,8 +555,8 @@ fun KeyboardKey(
 
                                     selection = Selection(location, location, false)
                                     ime.currentInputConnection.setSelection(
-                                        selection.start,
-                                        selection.end,
+                                        selection.selectionStart,
+                                        selection.selectionEnd,
                                     )
                                 } else {
                                     // Check if any text has been selected, but the selection wasn't done by this keyboard.
@@ -586,10 +581,12 @@ fun KeyboardKey(
                                     if (lengthOfSelectedText > 0) {
                                         // Deselect text that has been selected, but the selection wasn't done by this keyboard.
                                         selection = startSelection(ime)
-                                        ime.currentInputConnection.setSelection(
-                                            selection.start,
-                                            selection.end,
-                                        )
+                                        if (selection.active) {
+                                            ime.currentInputConnection.setSelection(
+                                                selection.selectionStart,
+                                                selection.selectionEnd,
+                                            )
+                                        }
                                         // Reset the selection
                                         selection = Selection()
 
@@ -630,8 +627,8 @@ fun KeyboardKey(
                                         selection.right(abs(cursorMovement))
                                     }
                                     ime.currentInputConnection.setSelection(
-                                        selection.start,
-                                        selection.end,
+                                        selection.selectionStart,
+                                        selection.selectionEnd,
                                     )
                                     // reset offsetX, do not reset offsetY when sliding, it will break selecting
                                     offsetX = 0f
@@ -651,7 +648,7 @@ fun KeyboardKey(
                         ) {
                             // The repeat coroutine already handled all movement/deletion; nothing more to do.
                             action = KeyAction.Noop
-                            doneKeyAction(scope, action, isDragged, releasedKey, animationHelperSpeed)
+                            doneKeyAction(action, isDragged, releasedFeedback)
                         } else if (key.slideType == SlideType.NONE ||
                             !slideEnabled ||
                             ((key.slideType == SlideType.DELETE) && !selection.active) ||
@@ -682,7 +679,7 @@ fun KeyboardKey(
 
                             val maxOffsetDistance = maxOffset.getDistance().toDouble()
                             val maxOffsetBigEnough = maxOffsetDistance >= maxOffsetThreshold
-                            action =
+                            val (resolvedAction, originDirection) =
                                 (
                                     if (maxOffsetBigEnough && finalOffsetSmallEnough) {
                                         (
@@ -692,49 +689,54 @@ fun KeyboardKey(
                                                         CircularDragAction.OppositeCase to oppositeCaseKey?.center?.action,
                                                         CircularDragAction.Numeric to numericKey?.center?.action,
                                                     )
-                                                circularDirection(positions, finalOffsetThreshold, minSwipeLength)?.let {
-                                                    when (it) {
-                                                        CircularDirection.Clockwise -> {
-                                                            circularDragActions[clockwiseDragAction]
-                                                        }
+                                                circularDirection(positions, finalOffsetThreshold, minSwipeLength)
+                                                    ?.let {
+                                                        when (it) {
+                                                            CircularDirection.Clockwise -> {
+                                                                circularDragActions[clockwiseDragAction]
+                                                            }
 
-                                                        CircularDirection.Counterclockwise -> {
-                                                            circularDragActions[counterclockwiseDragAction]
+                                                            CircularDirection.Counterclockwise -> {
+                                                                circularDragActions[counterclockwiseDragAction]
+                                                            }
                                                         }
-                                                    }
-                                                }
+                                                    }?.let { it to null }
                                             } else {
                                                 null
                                             }
                                         ) ?: (
                                             if (dragReturnEnabled) {
-                                                val swipeDirection =
+                                                val swipeDir =
                                                     swipeDirection(
                                                         maxOffset.x,
                                                         maxOffset.y,
                                                         minSwipeLength,
                                                         if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
                                                     )
-                                                key.getSwipe(swipeDirection)?.swipeReturnAction
-                                                    ?: oppositeCaseKey?.getSwipe(swipeDirection)?.action
-                                                    ?: ghostKey?.getSwipe(swipeDirection)?.swipeReturnAction
+                                                (
+                                                    key.getSwipe(swipeDir)?.swipeReturnAction
+                                                        ?: oppositeCaseKey?.getSwipe(swipeDir)?.action
+                                                        ?: ghostKey?.getSwipe(swipeDir)?.swipeReturnAction
+                                                )?.let { it to swipeDir }
                                             } else {
                                                 null
                                             }
                                         )
                                     } else {
-                                        val swipeDirection =
+                                        val swipeDir =
                                             swipeDirection(
                                                 offsetX,
                                                 offsetY,
                                                 minSwipeLength,
                                                 if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
                                             )
-                                        key.getSwipe(swipeDirection)?.action ?: (
-                                            ghostKey?.getSwipe(swipeDirection)?.action
-                                        )
+                                        (
+                                            key.getSwipe(swipeDir)?.action
+                                                ?: ghostKey?.getSwipe(swipeDir)?.action
+                                        )?.let { it to swipeDir }
                                     }
-                                ) ?: key.center.action
+                                ) ?: (key.center.action to null)
+                            action = resolvedAction
 
                             performKeyAction(
                                 action = action,
@@ -757,11 +759,10 @@ fun KeyboardKey(
                                 onSketchAction = onSketchAction,
                             )
                             doneKeyAction(
-                                scope,
-                                action,
-                                isDragged,
-                                releasedKey,
-                                animationHelperSpeed,
+                                action = action,
+                                pressed = isDragged,
+                                releasedFeedback = releasedFeedback,
+                                originDirection = originDirection,
                             )
                         } else if (key.slideType == SlideType.DELETE) {
                             action =
@@ -802,13 +803,7 @@ fun KeyboardKey(
                                     view.performHapticFeedback(HapticFeedbackConstants.REJECT)
                                 }
                             }
-                            doneKeyAction(
-                                scope,
-                                action,
-                                isDragged,
-                                releasedKey,
-                                animationHelperSpeed,
-                            )
+                            doneKeyAction(action, isDragged, releasedFeedback)
                         } else {
                             hasSlideMoveCursorTriggered = false
                             action =
@@ -818,13 +813,7 @@ fun KeyboardKey(
                                         KeyEvent.KEYCODE_DPAD_RIGHT,
                                     ),
                                 )
-                            doneKeyAction(
-                                scope,
-                                action,
-                                isDragged,
-                                releasedKey,
-                                animationHelperSpeed,
-                            )
+                            doneKeyAction(action, isDragged, releasedFeedback)
                         }
 
                         // Set tapCount and lastAction to avoid issues with multitap after slide
@@ -841,7 +830,19 @@ fun KeyboardKey(
                         selection = Selection()
                     },
                 )
-            }
+            }.padding(keyPadding.dp)
+            .clip(RoundedCornerShape(keyRadius.dp))
+            .then(
+                if (keyBorderWidth > 0.0) {
+                    Modifier.border(
+                        keyBorderWidth.dp,
+                        keyBorderColour,
+                        shape = RoundedCornerShape(keyRadius.dp),
+                    )
+                } else {
+                    (Modifier)
+                },
+            ).background(color = backgroundColor)
 
     // a 3x3 grid
     // Use box so they can overlap
@@ -978,55 +979,121 @@ fun KeyboardKey(
             }
         }
 
-        // The animated box that fades out.
-        AnimatedVisibility(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(color = Color(0, 0, 0, 0)),
-            visible = releasedKey.value != null && !isPasswordField,
-            enter = EnterTransition.None,
-            exit = fadeOut(tween(animationSpeed)),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(color = MaterialTheme.colorScheme.tertiaryContainer),
-            ) {}
+        if (!isPasswordField) {
+            KeyPressFeedbackOverlay(
+                feedback = releasedFeedback.value,
+                keyAnimationType = keyAnimationType,
+                animationSpeed = animationSpeed,
+                animationHelperSpeed = animationHelperSpeed,
+                keySize = keySize,
+            )
         }
+    }
+}
 
-        // The animated key letter that falls downwards and then fades out.
-        AnimatedVisibility(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(color = Color(0, 0, 0, 0)),
-            visible = releasedKey.value != null && !isPasswordField,
-            enter = slideInVertically(tween(animationSpeed)),
-            exit = fadeOut(tween(animationSpeed)),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                val spSize =
-                    fontSizeVariantToFontSize(
-                        fontSizeVariant = FontSizeVariant.LARGE,
-                        keySize = keySize.dp,
-                        isUpperCase = false,
-                    ).toPx.pxToSp
-                releasedKey.value?.let { text ->
-                    Text(
-                        text = text,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = spSize,
-                        lineHeight = spSize,
-                        color = MaterialTheme.colorScheme.tertiary,
+private fun KeyAnimationType.initialTranslationFraction(originDirection: SwipeDirection?): Offset =
+    when (this) {
+        KeyAnimationType.SlideFromTop -> Offset(0f, -0.5f)
+        KeyAnimationType.SlideFromBottom -> Offset(0f, 0.5f)
+        KeyAnimationType.SlideFromLeft -> Offset(-0.5f, 0f)
+        KeyAnimationType.SlideFromRight -> Offset(0.5f, 0f)
+        KeyAnimationType.Fade -> Offset.Zero
+        KeyAnimationType.FromOrigin -> originDirection?.originTranslationFraction() ?: Offset.Zero
+    }
+
+private fun SwipeDirection.originTranslationFraction(): Offset =
+    when (this) {
+        SwipeDirection.TOP -> Offset(0f, -0.45f)
+        SwipeDirection.BOTTOM -> Offset(0f, 0.45f)
+        SwipeDirection.LEFT -> Offset(-0.45f, 0f)
+        SwipeDirection.RIGHT -> Offset(0.45f, 0f)
+        SwipeDirection.TOP_LEFT -> Offset(-0.42f, -0.42f)
+        SwipeDirection.TOP_RIGHT -> Offset(0.42f, -0.42f)
+        SwipeDirection.BOTTOM_LEFT -> Offset(-0.42f, 0.42f)
+        SwipeDirection.BOTTOM_RIGHT -> Offset(0.42f, 0.42f)
+    }
+
+@Composable
+private fun KeyPressFeedbackOverlay(
+    feedback: ReleasedKeyFeedback?,
+    keyAnimationType: KeyAnimationType,
+    animationSpeed: Int,
+    animationHelperSpeed: Int,
+    keySize: Double,
+) {
+    var activeFeedback by remember { mutableStateOf<ReleasedKeyFeedback?>(null) }
+    val enterProgress = remember { Animatable(1f) }
+    val exitAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(feedback?.id) {
+        val current = feedback ?: return@LaunchedEffect
+        if (animationSpeed <= 0 && animationHelperSpeed <= 0) {
+            activeFeedback = null
+            return@LaunchedEffect
+        }
+        activeFeedback = current
+        enterProgress.snapTo(if (animationSpeed <= 0) 1f else 0f)
+        exitAlpha.snapTo(1f)
+        val enterJob =
+            if (animationSpeed > 0) {
+                launch {
+                    enterProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = animationSpeed, easing = FastOutSlowInEasing),
                     )
                 }
+            } else {
+                null
             }
+        delay(animationHelperSpeed.coerceAtLeast(0).toLong())
+        if (animationSpeed > 0) {
+            exitAlpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = animationSpeed),
+            )
+        }
+        enterJob?.cancel()
+        activeFeedback = null
+    }
+
+    val current = activeFeedback ?: return
+    val useFadeIn = keyAnimationType == KeyAnimationType.Fade || keyAnimationType == KeyAnimationType.FromOrigin
+    val originFraction = keyAnimationType.initialTranslationFraction(current.originDirection)
+    val spSize =
+        fontSizeVariantToFontSize(
+            fontSizeVariant = FontSizeVariant.LARGE,
+            keySize = keySize.dp,
+            isUpperCase = false,
+        ).toPx.pxToSp
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val fadeInFactor = if (useFadeIn) enterProgress.value else 1f
+                    alpha = (fadeInFactor * exitAlpha.value).coerceIn(0f, 1f)
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }.background(color = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val remaining = 1f - enterProgress.value
+                        translationX = size.width * originFraction.x * remaining
+                        translationY = size.height * originFraction.y * remaining
+                    },
+        ) {
+            Text(
+                text = current.text,
+                fontWeight = FontWeight.Bold,
+                fontSize = spSize,
+                lineHeight = spSize,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
         }
     }
 }

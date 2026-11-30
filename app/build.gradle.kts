@@ -15,7 +15,11 @@ kotlin {
 }
 
 android {
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "com.dessalines.thumbkey"
@@ -99,7 +103,7 @@ dependencies {
     implementation("com.github.dessalines:room-db-export-import:0.1.1")
 
     // Compose BOM
-    implementation(platform("androidx.compose:compose-bom:2026.09.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
@@ -149,8 +153,8 @@ dependencies {
     implementation("org.jetbrains.kotlin:kotlin-reflect:2.4.21")
 
     // Arrow-kt for mutating deeply nested data classes
-    implementation("io.arrow-kt:arrow-optics:2.3.0")
-    ksp("io.arrow-kt:arrow-optics-ksp-plugin:2.3.0")
+    implementation("io.arrow-kt:arrow-optics:2.3.0.1")
+    ksp("io.arrow-kt:arrow-optics-ksp-plugin:2.3.0.1")
 
     // Emoji names, shortcodes and emoticons for the emoji search
     implementation("org.kodein.emoji:emoji-kt:2.5.0")

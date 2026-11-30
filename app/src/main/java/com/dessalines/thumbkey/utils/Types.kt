@@ -417,6 +417,7 @@ enum class KeyboardPosition(
     Right(R.string.right),
     Left(R.string.left),
     Dual(R.string.dual),
+    Floating(R.string.floating),
 }
 
 enum class SwipeNWay {
@@ -437,23 +438,30 @@ data class Selection(
     var start: Int,
     var end: Int,
     var active: Boolean,
+    val maxLength: Int = Int.MAX_VALUE,
 ) {
-    constructor() : this(0, 0, false)
+    constructor() : this(0, 0, false, 0)
+
+    val selectionStart: Int
+        get() = minOf(start, end).coerceIn(0, maxLength.coerceAtLeast(0))
+
+    val selectionEnd: Int
+        get() = maxOf(start, end).coerceIn(0, maxLength.coerceAtLeast(0))
 
     fun left() {
-        end -= 1
+        left(1)
     }
 
     fun left(index: Int) {
-        end -= index
+        end = (end - index).coerceIn(0, maxLength.coerceAtLeast(0))
     }
 
     fun right() {
-        end += 1
+        right(1)
     }
 
     fun right(index: Int) {
-        end += index
+        end = (end + index).coerceIn(0, maxLength.coerceAtLeast(0))
     }
 }
 
@@ -476,3 +484,27 @@ enum class CircularDragAction(
     OppositeCase(R.string.send_oppsite_case),
     Numeric(R.string.send_numeric),
 }
+
+enum class FloatingHandlePosition(
+    @param:StringRes val resId: Int,
+) {
+    Bottom(R.string.bottom),
+    Top(R.string.top),
+}
+
+enum class KeyAnimationType(
+    @param:StringRes val resId: Int,
+) {
+    SlideFromTop(R.string.key_animation_slide_from_top),
+    SlideFromBottom(R.string.key_animation_slide_from_bottom),
+    SlideFromLeft(R.string.key_animation_slide_from_left),
+    SlideFromRight(R.string.key_animation_slide_from_right),
+    Fade(R.string.key_animation_fade),
+    FromOrigin(R.string.key_animation_from_origin),
+}
+
+data class ReleasedKeyFeedback(
+    val text: String,
+    val originDirection: SwipeDirection?,
+    val id: Long,
+)

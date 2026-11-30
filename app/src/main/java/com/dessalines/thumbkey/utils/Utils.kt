@@ -8,12 +8,15 @@ import android.content.res.Resources
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
+import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodInfo
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.view.inputmethod.InputMethodSubtype
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material.icons.Icons
@@ -43,10 +46,8 @@ import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.AppSettingsViewModel
 import com.dessalines.thumbkey.db.DEFAULT_KEYBOARD_LAYOUT
 import com.dessalines.thumbkey.db.LayoutsUpdate
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import java.util.Locale
 import java.util.regex.Pattern
 import kotlin.math.PI
 import kotlin.math.abs
@@ -55,12 +56,13 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
-import kotlin.time.Duration.Companion.milliseconds
 
 const val TAG = "com.thumbkey"
 
 const val IME_ACTION_CUSTOM_LABEL = EditorInfo.IME_MASK_ACTION + 1
 const val ANIMATION_SPEED = 300
+private const val MAX_SELECTION_TEXT_LOOKUP = 1_000_000
+private val VOICE_IME_ID_KEYWORDS = listOf("voice", "whisper", "transcribro")
 
 fun accelCurve(
     offset: Float,
@@ -265,6 +267,7 @@ fun keyboardPositionToAlignment(position: KeyboardPosition): Alignment =
         KeyboardPosition.Center -> Alignment.BottomCenter
         KeyboardPosition.Left -> Alignment.BottomStart
         KeyboardPosition.Dual -> Alignment.BottomStart
+        KeyboardPosition.Floating -> Alignment.BottomStart
     }
 
 /**
@@ -355,7 +358,6 @@ fun performKeyAction(
     when (action) {
         is KeyAction.CommitText -> {
             val text = action.text
-            Log.d(TAG, "committing key text: $text")
             ime.ignoreNextCursorMove()
 
             keyboardSettings.textProcessor?.handleCommitText(ime, text)
@@ -378,9 +380,8 @@ fun performKeyAction(
 
         is KeyAction.SendEvent -> {
             val ev = action.event
-            Log.d(TAG, "sending key event: $ev")
             keyboardSettings.textProcessor?.handleKeyEvent(ime, ev)
-                ?: ime.currentInputConnection.sendKeyEvent(ev)
+                ?: sendDownUpKeyEvent(ime.currentInputConnection, ev)
             onKeyEvent(action)
         }
 
@@ -389,13 +390,13 @@ fun performKeyAction(
         is KeyAction.DeleteKeyAction -> {
             val ev = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)
             keyboardSettings.textProcessor?.handleKeyEvent(ime, ev)
-                ?: ime.currentInputConnection.sendKeyEvent(ev)
+                ?: sendDownUpKeyEvent(ime.currentInputConnection, ev)
         }
 
         is KeyAction.DeleteCharacterAfterCursor -> {
             val ev = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_FORWARD_DEL)
             keyboardSettings.textProcessor?.handleKeyEvent(ime, ev)
-                ?: ime.currentInputConnection.sendKeyEvent(ev)
+                ?: sendDownUpKeyEvent(ime.currentInputConnection, ev)
         }
 
         // Alternative delete that uses deleteSurroundingText instead of KEYCODE_DEL.
@@ -410,7 +411,7 @@ fun performKeyAction(
 
             if (inputType == EditorInfo.TYPE_NULL) {
                 // Raw editor (like Termux) - use key event
-                ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+                sendDownUpKeyEvent(ic, KeyEvent.KEYCODE_DEL)
             } else {
                 val selectedText = ic.getSelectedText(0)
                 if (!selectedText.isNullOrEmpty()) {
@@ -1310,14 +1311,16 @@ fun performKeyAction(
                     ime.currentInputConnection.performEditorAction(ime.currentInputEditorInfo.actionId)
                 }
 
-                EditorInfo.IME_ACTION_NONE -> {
+                EditorInfo.IME_ACTION_NONE,
+                EditorInfo.IME_ACTION_UNSPECIFIED,
+                -> {
                     val ev =
                         KeyEvent(
                             KeyEvent.ACTION_DOWN,
                             KeyEvent.KEYCODE_ENTER,
                         )
                     keyboardSettings.textProcessor?.handleKeyEvent(ime, ev)
-                        ?: ime.currentInputConnection.sendKeyEvent(ev)
+                        ?: sendDownUpKeyEvent(ime.currentInputConnection, ev)
                 }
 
                 else -> {
@@ -1431,22 +1434,15 @@ fun performKeyAction(
 
         KeyAction.Undo -> {
             keyboardSettings.textProcessor?.handleFinishInput(ime)
-            ime.currentInputConnection.sendKeyEvent(
-                KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_Z, 0, KeyEvent.META_CTRL_ON),
-            )
+            sendDownUpKeyEvent(ime.currentInputConnection, KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON)
         }
 
         KeyAction.Redo -> {
             keyboardSettings.textProcessor?.handleFinishInput(ime)
-            ime.currentInputConnection.sendKeyEvent(
-                KeyEvent(
-                    0,
-                    0,
-                    KeyEvent.ACTION_DOWN,
-                    KeyEvent.KEYCODE_Z,
-                    0,
-                    (KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON),
-                ),
+            sendDownUpKeyEvent(
+                ime.currentInputConnection,
+                KeyEvent.KEYCODE_Z,
+                KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON,
             )
         }
 
@@ -1477,7 +1473,8 @@ fun performKeyAction(
                 when (it) {
                     KeyboardPosition.Right -> KeyboardPosition.Center
                     KeyboardPosition.Center -> KeyboardPosition.Left
-                    KeyboardPosition.Left -> KeyboardPosition.Dual
+                    KeyboardPosition.Left -> KeyboardPosition.Floating
+                    KeyboardPosition.Floating -> KeyboardPosition.Dual
                     KeyboardPosition.Dual -> KeyboardPosition.Right
                 }
             }
@@ -1489,7 +1486,8 @@ fun performKeyAction(
                     KeyboardPosition.Left -> KeyboardPosition.Center
                     KeyboardPosition.Center -> KeyboardPosition.Right
                     KeyboardPosition.Right -> KeyboardPosition.Dual
-                    KeyboardPosition.Dual -> KeyboardPosition.Left
+                    KeyboardPosition.Dual -> KeyboardPosition.Floating
+                    KeyboardPosition.Floating -> KeyboardPosition.Left
                 }
             }
         }
@@ -1537,19 +1535,31 @@ fun performKeyAction(
         KeyAction.SwitchIMEVoice -> {
             val imeManager =
                 ime.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            val list: List<InputMethodInfo> = imeManager.enabledInputMethodList
-            for (el in list) {
-                for (i in 0 until el.subtypeCount) {
-                    if (el.getSubtypeAt(i).mode != "voice") continue
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        ime.switchInputMethod(el.id)
-                    } else {
-                        ime.window.window?.let { window ->
-                            @Suppress("DEPRECATION")
-                            imeManager.setInputMethod(window.attributes.token, el.id)
+            val candidates = imeManager.enabledInputMethodList.filter { it.packageName != ime.packageName }
+            val voiceSubtype =
+                candidates.firstNotNullOfOrNull { candidate ->
+                    (0 until candidate.subtypeCount)
+                        .firstNotNullOfOrNull { i ->
+                            candidate.getSubtypeAt(i).takeIf {
+                                it.mode.equals("voice", ignoreCase = true)
+                            }
+                        }?.let { subtype ->
+                            candidate.id to subtype
                         }
-                    }
                 }
+            val target =
+                candidates.firstOrNull {
+                    val id = it.id.lowercase(Locale.ROOT)
+                    VOICE_IME_ID_KEYWORDS.any { it in id }
+                }
+
+            if (voiceSubtype != null) {
+                switchToVoiceInputMethod(ime, imeManager, voiceSubtype.first, voiceSubtype.second)
+            } else if (target != null) {
+                val subtype = if (target.subtypeCount > 0) target.getSubtypeAt(0) else null
+                switchToVoiceInputMethod(ime, imeManager, target.id, subtype)
+            } else {
+                Log.i(TAG, "No enabled voice input method found")
             }
         }
 
@@ -1588,6 +1598,63 @@ fun performKeyAction(
                     )
                     ime.currentInputConnection.commitText(replacementText, 1)
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Switches from Thumb-Key to the voice input method [id], with its voice [subtype] when
+ * one was found.
+ *
+ * On Android P and later an input method service can switch itself, so that is tried
+ * first. Before P, or when that call throws, it falls back to the older
+ * InputMethodManager calls, which need the keyboard window's token. Those are
+ * deprecated, hence the suppression.
+ */
+@Suppress("DEPRECATION")
+private fun switchToVoiceInputMethod(
+    ime: IMEService,
+    imeManager: InputMethodManager,
+    id: String,
+    subtype: InputMethodSubtype?,
+) {
+    // Android P+: ask the IME service itself to switch. False means "try the fallback".
+    val switched =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                if (subtype != null) {
+                    ime.switchInputMethod(id, subtype)
+                } else {
+                    ime.switchInputMethod(id)
+                }
+                true
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Could not switch to $id, trying the window token", e)
+                false
+            }
+        } else {
+            false
+        }
+
+    // Fallback for older Android, or when the P+ switch failed: switch through the
+    // InputMethodManager using this keyboard window's token.
+    if (!switched) {
+        val token =
+            ime.window.window
+                ?.attributes
+                ?.token
+        if (token == null) {
+            Log.i(TAG, "No window token available to switch to $id")
+        } else {
+            try {
+                if (subtype != null) {
+                    imeManager.setInputMethodAndSubtype(token, id, subtype)
+                } else {
+                    imeManager.setInputMethod(token, id)
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Could not switch to $id using the window token", e)
             }
         }
     }
@@ -1639,6 +1706,12 @@ fun getCurrentLayoutColumnCount(keyboardLayout: Int): Int {
     val mainKeyboard = keyboardDefinition.modes.main
     val columnCount = mainKeyboard.arr.maxOf { it.size }
     return columnCount
+}
+
+fun getCurrentLayoutGridColumns(keyboardLayout: Int): Int {
+    val currentLayout = KeyboardLayout.entries[keyboardLayout]
+    val mainKeyboard = currentLayout.keyboardDefinition.modes.main
+    return mainKeyboard.arr.maxOf { row -> row.sumOf { it.widthMultiplier } }.coerceAtLeast(1)
 }
 
 fun getCurrentDisplayWidth(ctx: Context): Int {
@@ -1731,8 +1804,37 @@ fun moveCursor(
     delta: Int,
 ) {
     val selection = startSelection(ime)
+    if (!selection.active) return
     selection.right(delta)
     ime.currentInputConnection.setSelection(selection.end, selection.end)
+}
+
+// Pair ACTION_DOWN with ACTION_UP so emulators and remote clients don't auto-repeat held keys.
+fun sendDownUpKeyEvent(
+    ic: InputConnection,
+    event: KeyEvent,
+) {
+    if (event.action == KeyEvent.ACTION_DOWN) {
+        sendDownUpKeyEvent(ic, event.keyCode, event.metaState, event.flags)
+    } else {
+        ic.sendKeyEvent(event)
+    }
+}
+
+fun sendDownUpKeyEvent(
+    ic: InputConnection,
+    keyCode: Int,
+    metaState: Int = 0,
+    extraFlags: Int = 0,
+) {
+    val now = SystemClock.uptimeMillis()
+    val flags = extraFlags or KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+    ic.sendKeyEvent(
+        KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags),
+    )
+    ic.sendKeyEvent(
+        KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags),
+    )
 }
 
 fun sendCursorKeyEvent(
@@ -1743,21 +1845,17 @@ fun sendCursorKeyEvent(
 ) {
     val action = KeyAction.SendEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
     keyboardSettings.textProcessor?.handleKeyEvent(ime, action.event)
-        ?: ime.currentInputConnection.sendKeyEvent(action.event)
+        ?: sendDownUpKeyEvent(ime.currentInputConnection, action.event)
     // Reported as a key event, so ctrl and alt modes are released like for the left and right keys
     onKeyEvent(action)
 }
 
 fun cursorToLineStart(ime: IMEService) {
-    ime.currentInputConnection.sendKeyEvent(
-        KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MOVE_HOME),
-    )
+    sendDownUpKeyEvent(ime.currentInputConnection, KeyEvent.KEYCODE_MOVE_HOME)
 }
 
 fun cursorToLineEnd(ime: IMEService) {
-    ime.currentInputConnection.sendKeyEvent(
-        KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MOVE_END),
-    )
+    sendDownUpKeyEvent(ime.currentInputConnection, KeyEvent.KEYCODE_MOVE_END)
 }
 
 fun cursorToTextStart(ime: IMEService) {
@@ -1812,8 +1910,9 @@ fun selectLineWithCursor(ime: IMEService) {
     val lineLength = wordsAfterCursor?.let { patternLine.find(it)?.value?.length } ?: 0
 
     val selection = startSelection(ime)
+    if (!selection.active) return
     selection.right(lineLength)
-    ime.currentInputConnection.setSelection(selection.start, selection.end)
+    ime.currentInputConnection.setSelection(selection.selectionStart, selection.selectionEnd)
 }
 
 fun buildTapActions(keyItem: KeyItemC): List<KeyAction> {
@@ -1823,31 +1922,26 @@ fun buildTapActions(keyItem: KeyItemC): List<KeyAction> {
 }
 
 fun doneKeyAction(
-    scope: CoroutineScope,
     action: KeyAction,
     pressed: MutableState<Boolean>,
-    releasedKey: MutableState<String?>,
-    animationHelperSpeed: Int,
+    releasedFeedback: MutableState<ReleasedKeyFeedback?>,
+    originDirection: SwipeDirection? = null,
 ) {
     pressed.value = false
-    scope.launch {
-        delay(animationHelperSpeed.toLong().milliseconds)
-        releasedKey.value = null
-    }
-    releasedKey.value =
+    val displayText =
         when (action) {
-            is KeyAction.CommitText -> {
-                action.text
-            }
-
-            is KeyAction.Sketch.CommitCandidate -> {
-                action.displayText
-            }
-
-            else -> {
-                null
-            }
+            is KeyAction.CommitText -> action.text
+            is KeyAction.Sketch.CommitCandidate -> action.displayText
+            else -> null
         }
+    if (displayText != null) {
+        releasedFeedback.value =
+            ReleasedKeyFeedback(
+                text = displayText,
+                originDirection = originDirection,
+                id = (releasedFeedback.value?.id ?: 0L) + 1L,
+            )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1933,16 +2027,12 @@ fun Context.getImeNames(): List<String> =
     )
 
 fun startSelection(ime: IMEService): Selection {
-    val cursorPosition =
-        ime.currentInputConnection
-            .getTextBeforeCursor(
-                Integer.MAX_VALUE,
-                0,
-            )?.length
-    cursorPosition?.let {
-        return Selection(it, it, true)
-    }
-    return Selection()
+    val ic: InputConnection? = ime.currentInputConnection
+    val beforeLen = ic?.getTextBeforeCursor(MAX_SELECTION_TEXT_LOOKUP, 0)?.length ?: return Selection()
+    val selectedLen = ic.getSelectedText(0)?.length ?: 0
+    val afterLen = ic.getTextAfterCursor(MAX_SELECTION_TEXT_LOOKUP, 0)?.length ?: 0
+    val maxLength = (beforeLen + selectedLen + afterLen).coerceAtLeast(beforeLen)
+    return Selection(beforeLen, beforeLen, true, maxLength)
 }
 
 fun getLocalCurrency(): String? =
