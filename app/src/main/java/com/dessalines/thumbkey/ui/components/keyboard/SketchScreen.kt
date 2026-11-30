@@ -132,6 +132,9 @@ class SketchState(
     // Holds the open list's search, KeyboardSearchTarget.SKETCH
     private val search: KeyboardSearchState,
 ) {
+    // The open list's search query, also while the search is closed
+    val query get() = search.queryOf(KeyboardSearchTarget.SKETCH)
+
     var strokes by mutableStateOf(listOf<List<Offset>>())
     var tiles by mutableStateOf(listOf<Tile>())
 
@@ -305,6 +308,7 @@ fun SketchScreen(
         if (list != null && charset != null) {
             SketchListScreen(
                 list = list,
+                query = state.query,
                 tiles = state.tiles,
                 charset = charset,
                 onPick = {
@@ -513,6 +517,7 @@ private fun sketchListRows(
 @Composable
 private fun SketchListScreen(
     list: SketchList,
+    query: String,
     tiles: List<Tile>,
     charset: Charset,
     onPick: (text: String) -> Unit,
@@ -520,7 +525,8 @@ private fun SketchListScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rows = remember(list, tiles, charset) { sketchListRows(list, "", tiles, charset) }
+    // Filtered by its search's query, kept after Enter in the search
+    val rows = remember(list, query, tiles, charset) { sketchListRows(list, query, tiles, charset) }
     Column(modifier = modifier.background(MaterialTheme.colorScheme.surface)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -567,7 +573,7 @@ private fun SketchListScreen(
             }
         }
         SearchField(
-            text = "",
+            text = query,
             hint = stringResource(R.string.sketch_search_hint),
             modifier = Modifier.clickable(onClick = onSearch),
         )
@@ -589,12 +595,13 @@ fun SketchSearch(
     vibrateOnTap: Boolean,
     soundOnTap: Boolean,
     onPick: (text: String) -> Unit,
+    onEnter: () -> Unit,
     onClose: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val feedback = rememberSketchFeedback(vibrateOnTap, soundOnTap)
     val charset = produceState<Charset?>(null) { value = runCatching { SketchRecognizer.get(ctx).charset }.getOrNull() }.value
-    val field = rememberRedirectedField(search)
+    val field = rememberRedirectedField(search, onEnter)
 
     val list = state.list ?: SketchList.Candidates
     val rows =
@@ -623,7 +630,7 @@ fun SketchSearch(
         }
         SearchBar(
             field = field,
-            state = search,
+            query = search.query,
             hint = stringResource(R.string.sketch_search_hint),
             onClose = onClose,
         )

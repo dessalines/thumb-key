@@ -70,6 +70,8 @@ fun ClipboardHistoryScreen(
     onClearAll: () -> Unit,
     onGoToClipboardSettings: () -> Unit,
     onSearch: () -> Unit,
+    // The search's query, kept after Enter in the search, which filters the clips
+    query: String,
     keyHeight: Float,
     keyPadding: Int,
     cornerRadius: Float,
@@ -120,10 +122,13 @@ fun ClipboardHistoryScreen(
             SearchEntryField(
                 hint = stringResource(R.string.clipboard_search_hint),
                 onClick = onSearch,
+                text = query,
             )
 
-            val pinnedItems = clipboardItems.filter { it.isPinned }
-            val unpinnedItems = clipboardItems.filter { !it.isPinned }
+            val shownItems = remember(clipboardItems, query) { searchClipboardItems(clipboardItems, query) }
+            val pinnedItems = shownItems.filter { it.isPinned }
+            val unpinnedItems = shownItems.filter { !it.isPinned }
+            if (shownItems.isEmpty()) NoMatches(stringResource(R.string.clipboard_search_no_matches))
 
             LazyColumn(
                 modifier =

@@ -142,10 +142,21 @@ fun KeyboardScreen(
     // The emoji, clipboard and sketch mode searches, typed with the layout's letter keys. Their
     // queries are kept while the keyboard is closed, like sketch mode's drawing.
     val search = ctx.searchState
-    LaunchedEffect(mode) {
+    LaunchedEffect(mode, search.target) {
         // Opening the emoji picker, the clipboard history or sketch mode closes any search
         if (mode == KeyboardMode.EMOJI || mode == KeyboardMode.CLIPBOARD || mode == KeyboardMode.SKETCH) {
             search.target = null
+        }
+        // A query filters its screen until that screen and its search are both left
+        if (search.target == null) {
+            search.clearQueriesExcept(
+                when (mode) {
+                    KeyboardMode.EMOJI -> KeyboardSearchTarget.EMOJI
+                    KeyboardMode.CLIPBOARD -> KeyboardSearchTarget.CLIPBOARD
+                    KeyboardMode.SKETCH -> KeyboardSearchTarget.SKETCH
+                    else -> null
+                },
+            )
         }
         // Leaving sketch mode closes its list, so coming back shows the pad. Its search, typed
         // outside sketch mode, keeps the list open.
@@ -160,6 +171,19 @@ fun KeyboardScreen(
         if (search.target == KeyboardSearchTarget.SKETCH) sketch.list = null
         search.target = null
         mode = KeyboardMode.MAIN
+    }
+
+    // Enter in a search goes back to the screen it searches, filtered by its query
+    val returnFromSearch: () -> Unit = {
+        search.target?.let { target ->
+            search.target = null
+            mode =
+                when (target) {
+                    KeyboardSearchTarget.EMOJI -> KeyboardMode.EMOJI
+                    KeyboardSearchTarget.CLIPBOARD -> KeyboardMode.CLIPBOARD
+                    KeyboardSearchTarget.SKETCH -> KeyboardMode.SKETCH
+                }
+        }
     }
 
     DisposableEffect(ctx) {
@@ -287,6 +311,9 @@ fun KeyboardScreen(
 
         ctx.currentInputConnection.requestCursorUpdates(0)
 
+        // The emoji picker's search query, which filters it after Enter in the search
+        val emojiQuery = search.queryOf(KeyboardSearchTarget.EMOJI)
+
         // The search above the emoji picker is typed with the layout's letter keys
         val openEmojiSearch = {
             search.target = KeyboardSearchTarget.EMOJI
@@ -356,26 +383,38 @@ fun KeyboardScreen(
                             SearchEntryField(
                                 hint = stringResource(R.string.emoji_search_hint),
                                 onClick = openEmojiSearch,
+                                text = emojiQuery,
                             )
-                            AndroidView(
-                                factory = { context ->
-                                    val emojiPicker = EmojiPickerView(context)
-                                    emojiPicker.setOnEmojiPickedListener {
-                                        if (vibrateOnTap) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            if (emojiQuery.isEmpty()) {
+                                AndroidView(
+                                    factory = { context ->
+                                        val emojiPicker = EmojiPickerView(context)
+                                        emojiPicker.setOnEmojiPickedListener {
+                                            if (vibrateOnTap) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            }
+                                            if (soundOnTap) {
+                                                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
+                                            }
+                                            ctx.currentInputConnection.commitText(it.emoji, 1)
                                         }
-                                        if (soundOnTap) {
-                                            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
-                                        }
-                                        ctx.currentInputConnection.commitText(it.emoji, 1)
-                                    }
-                                    emojiPicker
-                                },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(emojiPickerHeight - SEARCH_ENTRY_FIELD_HEIGHT),
-                            )
+                                        emojiPicker
+                                    },
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(emojiPickerHeight - SEARCH_ENTRY_FIELD_HEIGHT),
+                                )
+                            } else {
+                                // Filtered by the search's query, kept after Enter in the search
+                                EmojiSearchResults(
+                                    query = emojiQuery,
+                                    height = emojiPickerHeight - SEARCH_ENTRY_FIELD_HEIGHT,
+                                    vibrateOnTap = vibrateOnTap,
+                                    soundOnTap = soundOnTap,
+                                    onPick = { ctx.currentInputConnection.commitText(it, 1) },
+                                )
+                            }
                         }
                     }
                     Row {
@@ -562,30 +601,42 @@ fun KeyboardScreen(
                             SearchEntryField(
                                 hint = stringResource(R.string.emoji_search_hint),
                                 onClick = openEmojiSearch,
+                                text = emojiQuery,
                             )
-                            AndroidView(
-                                // Write the emoji to our text box when we tap one.
-                                factory = { context ->
-                                    val emojiPicker = EmojiPickerView(context)
-                                    emojiPicker.setOnEmojiPickedListener {
-                                        if (vibrateOnTap) {
-                                            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                            if (emojiQuery.isEmpty()) {
+                                AndroidView(
+                                    // Write the emoji to our text box when we tap one.
+                                    factory = { context ->
+                                        val emojiPicker = EmojiPickerView(context)
+                                        emojiPicker.setOnEmojiPickedListener {
+                                            if (vibrateOnTap) {
+                                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                            }
+                                            if (soundOnTap) {
+                                                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
+                                            }
+                                            ctx.currentInputConnection.commitText(
+                                                it.emoji,
+                                                1,
+                                            )
                                         }
-                                        if (soundOnTap) {
-                                            audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
-                                        }
-                                        ctx.currentInputConnection.commitText(
-                                            it.emoji,
-                                            1,
-                                        )
-                                    }
-                                    emojiPicker
-                                },
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(keyboardHeight - SEARCH_ENTRY_FIELD_HEIGHT),
-                            )
+                                        emojiPicker
+                                    },
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(keyboardHeight - SEARCH_ENTRY_FIELD_HEIGHT),
+                                )
+                            } else {
+                                // Filtered by the search's query, kept after Enter in the search
+                                EmojiSearchResults(
+                                    query = emojiQuery,
+                                    height = keyboardHeight - SEARCH_ENTRY_FIELD_HEIGHT,
+                                    vibrateOnTap = vibrateOnTap,
+                                    soundOnTap = soundOnTap,
+                                    onPick = { ctx.currentInputConnection.commitText(it, 1) },
+                                )
+                            }
                         }
                     }
                     Column {
@@ -834,6 +885,7 @@ fun KeyboardScreen(
                         search.target = KeyboardSearchTarget.CLIPBOARD
                         mode = KeyboardMode.MAIN
                     },
+                    query = search.queryOf(KeyboardSearchTarget.CLIPBOARD),
                     keyHeight = keyHeight,
                     keyPadding = keyPadding,
                     cornerRadius = cornerRadius,
@@ -1204,17 +1256,13 @@ fun KeyboardScreen(
             }
         }
 
-        // A search's results take the keys' place too while they're put away
-        val mainRowCount = keyboardDefinition.modes.main.arr.size
-        val searchResultsHeight = Dp(keyHeight * (if (search.typing) 2 else 2 + mainRowCount))
-
         if (search.target == KeyboardSearchTarget.SKETCH) {
             // Sketch mode's search, typed with the layout's keys below it
             Column {
                 SketchSearch(
                     state = sketch,
                     search = search,
-                    height = searchResultsHeight,
+                    height = Dp(keyHeight * 2),
                     vibrateOnTap = vibrateOnTap,
                     soundOnTap = soundOnTap,
                     onPick = { text ->
@@ -1226,16 +1274,17 @@ fun KeyboardScreen(
                         ctx.appInputConnection.commitText(text, 1)
                         mode = KeyboardMode.SKETCH
                     },
+                    onEnter = returnFromSearch,
                     onClose = closeSearch,
                 )
-                if (search.typing) Box { drawKeyboards() }
+                Box { drawKeyboards() }
             }
         } else if (search.target == KeyboardSearchTarget.EMOJI) {
             // The emoji picker's search, typed with the layout's keys below it
             Column {
                 EmojiSearch(
                     state = search,
-                    height = searchResultsHeight,
+                    height = Dp(keyHeight * 2),
                     vibrateOnTap = vibrateOnTap,
                     soundOnTap = soundOnTap,
                     onPick = { emoji ->
@@ -1244,9 +1293,10 @@ fun KeyboardScreen(
                         ctx.ignoreNextCursorMove()
                         ctx.appInputConnection.commitText(emoji, 1)
                     },
+                    onEnter = returnFromSearch,
                     onClose = closeSearch,
                 )
-                if (search.typing) Box { drawKeyboards() }
+                Box { drawKeyboards() }
             }
         } else if (search.target == KeyboardSearchTarget.CLIPBOARD) {
             // The clipboard history's search, typed with the layout's keys below it
@@ -1255,7 +1305,7 @@ fun KeyboardScreen(
                 ClipboardSearch(
                     state = search,
                     clipboardItems = clipboardItems,
-                    height = searchResultsHeight,
+                    height = Dp(keyHeight * 2),
                     keyPadding = keyPadding,
                     cornerRadius = cornerRadius,
                     vibrateOnTap = vibrateOnTap,
@@ -1280,9 +1330,10 @@ fun KeyboardScreen(
                     onItemTogglePin = { item ->
                         scope.launch { clipboardRepository.togglePin(item) }
                     },
+                    onEnter = returnFromSearch,
                     onClose = closeSearch,
                 )
-                if (search.typing) Box { drawKeyboards() }
+                Box { drawKeyboards() }
             }
         } else {
             drawKeyboards()

@@ -69,24 +69,13 @@ enum class KeyboardSearchTarget {
 }
 
 /**
- * The emoji, clipboard and sketch mode searches. While `target` is set and `typing`, the
- * layout's letter keys show under that search and type into it.
+ * The emoji, clipboard and sketch mode searches. While `target` is set, the layout's letter
+ * keys show under that search and type into it.
  */
 @Stable
 class KeyboardSearchState {
-    private var openTarget by mutableStateOf<KeyboardSearchTarget?>(null)
-
-    // The open search, or null for none. Opening one starts typing in it.
-    var target: KeyboardSearchTarget?
-        get() = openTarget
-        set(value) {
-            openTarget = value
-            typing = true
-        }
-
-    // Whether the keys show and type into the open search. Enter puts them away, to see more
-    // results, and tapping the field brings them back.
-    var typing by mutableStateOf(true)
+    // The open search, or null for none
+    var target by mutableStateOf<KeyboardSearchTarget?>(null)
 
     // Each search keeps its own query, also while it's closed
     private val queries = mutableStateMapOf<KeyboardSearchTarget, String>()
@@ -98,30 +87,36 @@ class KeyboardSearchState {
             target?.let { queries[it] = value }
         }
 
+    // A search's query, open or not
+    fun queryOf(target: KeyboardSearchTarget) = queries[target].orEmpty()
+
     fun clearQuery(target: KeyboardSearchTarget) {
         queries.remove(target)
+    }
+
+    // Clears every query except `kept`'s
+    fun clearQueriesExcept(kept: KeyboardSearchTarget?) {
+        queries.keys.retainAll(listOfNotNull(kept))
     }
 }
 
 /**
- * The open search's field, which the keys type into while it's `typing`, instead of the app's
- * text field. Enter stops typing.
+ * The open search's field, which the keys type into while it's shown instead of the app's text
+ * field. Enter calls `onEnter`.
  */
 @Composable
-internal fun rememberRedirectedField(state: KeyboardSearchState): KeyboardFieldConnection {
+internal fun rememberRedirectedField(
+    state: KeyboardSearchState,
+    onEnter: () -> Unit,
+): KeyboardFieldConnection {
     val ime = LocalContext.current as IMEService
     val view = LocalView.current
     val field =
         remember {
-            KeyboardFieldConnection(
-                view = view,
-                text = state.query,
-                onEnter = { state.typing = false },
-                onChange = { state.query = it },
-            )
+            KeyboardFieldConnection(view, state.query, onEnter = { onEnter() }) { state.query = it }
         }
-    DisposableEffect(field, state.typing) {
-        if (state.typing) ime.setInputRedirect(field)
+    DisposableEffect(field) {
+        ime.setInputRedirect(field)
         onDispose { ime.setInputRedirect(null) }
     }
     return field
@@ -138,11 +133,10 @@ private fun queryWords(query: String) = query.trim().split(Regex("\\s+")).filter
 @Composable
 internal fun SearchBar(
     field: KeyboardFieldConnection,
-    state: KeyboardSearchState,
+    query: String,
     hint: String,
     onClose: () -> Unit,
 ) {
-    val query = state.query
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -158,15 +152,11 @@ internal fun SearchBar(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        // While the keys are put away, tapping the field brings them back
         SearchField(
             text = query,
             hint = hint,
-            selection = if (state.typing) field.selection else null,
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .then(if (state.typing) Modifier else Modifier.clickable { state.typing = true }),
+            selection = field.selection,
+            modifier = Modifier.weight(1f),
         )
         if (query.isNotEmpty()) {
             IconButton(onClick = { field.clear() }) {
@@ -207,9 +197,10 @@ fun SearchEntryField(
     hint: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    text: String = "",
 ) {
     SearchField(
-        text = "",
+        text = text,
         hint = hint,
         modifier = modifier.clickable(onClick = onClick),
     )
@@ -303,8 +294,69 @@ object EmojiSearchIndex {
 }
 
 /**
+ * The emoji matching `query` in a grid `height` tall, as in the emoji picker's search, or
+ * nothing until the index has loaded. `onPick` gets the tapped emoji.
+ */
+@Composable
+fun EmojiSearchResults(
+    query: String,
+    height: Dp,
+    vibrateOnTap: Boolean,
+    soundOnTap: Boolean,
+    onPick: (emoji: String) -> Unit,
+) {
+    val feedback = rememberSketchFeedback(vibrateOnTap, soundOnTap)
+    val index =
+        produceState<List<EmojiSearchEntry>?>(null) {
+            value =
+                runCatching { EmojiSearchIndex.get() }
+                    .onFailure { Log.e(TAG, "Couldn't load the emoji search index", it) }
+                    .getOrDefault(emptyList())
+        }.value
+    val results = remember(index, query) { index?.let { EmojiSearchIndex.search(it, query) }.orEmpty() }
+    // New results show from the top. The grid would otherwise stay on the emoji it showed first.
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(results) { gridState.scrollToItem(0) }
+
+    Box(modifier = Modifier.fillMaxWidth().height(height)) {
+        when {
+            index == null -> {}
+
+            results.isEmpty() -> {
+                NoMatches(stringResource(R.string.emoji_search_no_matches))
+            }
+
+            else -> {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(minSize = 48.dp),
+                    contentPadding =
+                        PaddingValues(4.dp),
+                ) {
+                    items(results, key = { it.emoji }) { entry ->
+                        Text(
+                            text = entry.emoji,
+                            fontSize = 28.sp,
+                            lineHeight = 34.sp,
+                            textAlign = TextAlign.Center,
+                            modifier =
+                                Modifier
+                                    .clickable {
+                                        feedback()
+                                        onPick(entry.emoji)
+                                    }.padding(vertical = 6.dp)
+                                    .semantics { contentDescription = entry.name },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * The emoji picker's search, over the keyboard while its letter keys type the query. It finds
- * emoji by name and keyword. `onPick` gets the tapped emoji.
+ * emoji by name and shortcode. `onPick` gets the tapped emoji, and Enter calls `onEnter`.
  */
 @Composable
 fun EmojiSearch(
@@ -313,65 +365,20 @@ fun EmojiSearch(
     vibrateOnTap: Boolean,
     soundOnTap: Boolean,
     onPick: (emoji: String) -> Unit,
+    onEnter: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val feedback = rememberSketchFeedback(vibrateOnTap, soundOnTap)
-    val field = rememberRedirectedField(state)
-    val index =
-        produceState<List<EmojiSearchEntry>?>(null) {
-            value =
-                runCatching { EmojiSearchIndex.get() }
-                    .onFailure { Log.e(TAG, "Couldn't load the emoji search index", it) }
-                    .getOrDefault(emptyList())
-        }.value
-    val results = remember(index, state.query) { index?.let { EmojiSearchIndex.search(it, state.query) }.orEmpty() }
-    // New results show from the top. The grid would otherwise stay on the emoji it showed first.
-    val gridState = rememberLazyGridState()
-    LaunchedEffect(results) { gridState.scrollToItem(0) }
-
+    val field = rememberRedirectedField(state, onEnter)
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface),
     ) {
-        Box(modifier = Modifier.height(height)) {
-            when {
-                index == null -> {}
-
-                results.isEmpty() -> {
-                    NoMatches(stringResource(R.string.emoji_search_no_matches))
-                }
-
-                else -> {
-                    LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Adaptive(minSize = 48.dp),
-                        contentPadding =
-                            PaddingValues(4.dp),
-                    ) {
-                        items(results, key = { it.emoji }) { entry ->
-                            Text(
-                                text = entry.emoji,
-                                fontSize = 28.sp,
-                                lineHeight = 34.sp,
-                                textAlign = TextAlign.Center,
-                                modifier =
-                                    Modifier
-                                        .clickable {
-                                            feedback()
-                                            onPick(entry.emoji)
-                                        }.padding(vertical = 6.dp)
-                                        .semantics { contentDescription = entry.name },
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        EmojiSearchResults(state.query, height, vibrateOnTap, soundOnTap, onPick)
         SearchBar(
             field = field,
-            state = state,
+            query = state.query,
             hint = stringResource(R.string.emoji_search_hint),
             onClose = onClose,
         )
@@ -405,9 +412,10 @@ fun ClipboardSearch(
     onItemPaste: (ClipboardItem) -> Unit,
     onItemDelete: (ClipboardItem) -> Unit,
     onItemTogglePin: (ClipboardItem) -> Unit,
+    onEnter: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val field = rememberRedirectedField(state)
+    val field = rememberRedirectedField(state, onEnter)
     val results =
         remember(clipboardItems, state.query) {
             searchClipboardItems(clipboardItems, state.query).sortedByDescending { it.isPinned }
@@ -449,7 +457,7 @@ fun ClipboardSearch(
         }
         SearchBar(
             field = field,
-            state = state,
+            query = state.query,
             hint = stringResource(R.string.clipboard_search_hint),
             onClose = onClose,
         )
