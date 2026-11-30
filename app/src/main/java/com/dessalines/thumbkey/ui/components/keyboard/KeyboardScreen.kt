@@ -154,37 +154,16 @@ fun KeyboardScreen(
         }
     }
 
-    // Leaving a search for the main keyboard. Sketch mode's list closes with its search, so
-    // sketch mode opens on the pad next time.
-    val leaveSearch = {
+    // A search's back buttons, and the system's Back, leave it for the main keyboard. Sketch
+    // mode's list closes with its search, so sketch mode opens on the pad next time.
+    val closeSearch = {
         if (search.target == KeyboardSearchTarget.SKETCH) sketch.list = null
         search.target = null
         mode = KeyboardMode.MAIN
     }
 
-    // A search's back buttons go back to the screen it searches, except sketch mode's, which
-    // leaves for the main keyboard
-    val closeSearch: () -> Unit = {
-        when (search.target) {
-            KeyboardSearchTarget.EMOJI -> {
-                search.target = null
-                mode = KeyboardMode.EMOJI
-            }
-
-            KeyboardSearchTarget.CLIPBOARD -> {
-                search.target = null
-                mode = KeyboardMode.CLIPBOARD
-            }
-
-            KeyboardSearchTarget.SKETCH, null -> {
-                leaveSearch()
-            }
-        }
-    }
-
-    // The system's Back leaves any search for the main keyboard
     DisposableEffect(ctx) {
-        ctx.backFromSearch = leaveSearch
+        ctx.backFromSearch = closeSearch
         onDispose { ctx.backFromSearch = null }
     }
     LaunchedEffect(search.target != null) { ctx.setBackLeavesSearch(search.target != null) }
