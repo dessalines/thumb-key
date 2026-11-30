@@ -69,13 +69,24 @@ enum class KeyboardSearchTarget {
 }
 
 /**
- * The emoji, clipboard and sketch mode searches. While `target` is set, the layout's letter
- * keys show under that search and type into it.
+ * The emoji, clipboard and sketch mode searches. While `target` is set and `typing`, the
+ * layout's letter keys show under that search and type into it.
  */
 @Stable
 class KeyboardSearchState {
-    // The open search, or null for none
-    var target by mutableStateOf<KeyboardSearchTarget?>(null)
+    private var openTarget by mutableStateOf<KeyboardSearchTarget?>(null)
+
+    // The open search, or null for none. Opening one starts typing in it.
+    var target: KeyboardSearchTarget?
+        get() = openTarget
+        set(value) {
+            openTarget = value
+            typing = true
+        }
+
+    // Whether the keys show and type into the open search. Enter puts them away, to see more
+    // results, and tapping the field brings them back.
+    var typing by mutableStateOf(true)
 
     // Each search keeps its own query, also while it's closed
     private val queries = mutableStateMapOf<KeyboardSearchTarget, String>()
@@ -93,19 +104,24 @@ class KeyboardSearchState {
 }
 
 /**
- * A field of the keyboard's own that the keys type into while it's shown, instead of the
- * app's text field. `onChange` gets its text after every edit.
+ * The open search's field, which the keys type into while it's `typing`, instead of the app's
+ * text field. Enter stops typing.
  */
 @Composable
-internal fun rememberRedirectedField(
-    initialText: String,
-    onChange: (String) -> Unit,
-): KeyboardFieldConnection {
+internal fun rememberRedirectedField(state: KeyboardSearchState): KeyboardFieldConnection {
     val ime = LocalContext.current as IMEService
     val view = LocalView.current
-    val field = remember { KeyboardFieldConnection(view, initialText, onChange) }
-    DisposableEffect(field) {
-        ime.setInputRedirect(field)
+    val field =
+        remember {
+            KeyboardFieldConnection(
+                view = view,
+                text = state.query,
+                onEnter = { state.typing = false },
+                onChange = { state.query = it },
+            )
+        }
+    DisposableEffect(field, state.typing) {
+        if (state.typing) ime.setInputRedirect(field)
         onDispose { ime.setInputRedirect(null) }
     }
     return field
@@ -122,10 +138,11 @@ private fun queryWords(query: String) = query.trim().split(Regex("\\s+")).filter
 @Composable
 internal fun SearchBar(
     field: KeyboardFieldConnection,
-    query: String,
+    state: KeyboardSearchState,
     hint: String,
     onClose: () -> Unit,
 ) {
+    val query = state.query
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
@@ -141,11 +158,15 @@ internal fun SearchBar(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        // While the keys are put away, tapping the field brings them back
         SearchField(
             text = query,
             hint = hint,
-            selection = field.selection,
-            modifier = Modifier.weight(1f),
+            selection = if (state.typing) field.selection else null,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .then(if (state.typing) Modifier else Modifier.clickable { state.typing = true }),
         )
         if (query.isNotEmpty()) {
             IconButton(onClick = { field.clear() }) {
@@ -295,7 +316,7 @@ fun EmojiSearch(
     onClose: () -> Unit,
 ) {
     val feedback = rememberSketchFeedback(vibrateOnTap, soundOnTap)
-    val field = rememberRedirectedField(state.query) { state.query = it }
+    val field = rememberRedirectedField(state)
     val index =
         produceState<List<EmojiSearchEntry>?>(null) {
             value =
@@ -350,7 +371,7 @@ fun EmojiSearch(
         }
         SearchBar(
             field = field,
-            query = state.query,
+            state = state,
             hint = stringResource(R.string.emoji_search_hint),
             onClose = onClose,
         )
@@ -386,7 +407,7 @@ fun ClipboardSearch(
     onItemTogglePin: (ClipboardItem) -> Unit,
     onClose: () -> Unit,
 ) {
-    val field = rememberRedirectedField(state.query) { state.query = it }
+    val field = rememberRedirectedField(state)
     val results =
         remember(clipboardItems, state.query) {
             searchClipboardItems(clipboardItems, state.query).sortedByDescending { it.isPinned }
@@ -428,7 +449,7 @@ fun ClipboardSearch(
         }
         SearchBar(
             field = field,
-            query = state.query,
+            state = state,
             hint = stringResource(R.string.clipboard_search_hint),
             onClose = onClose,
         )

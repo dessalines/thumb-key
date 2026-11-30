@@ -18,11 +18,13 @@ import kotlin.math.min
 /**
  * A text field inside the keyboard, such as sketch mode's search field. Redirect the keyboard's
  * input to it (IMEService.setInputRedirect) and its keys type here; `onChange` gets the text
- * after every edit. Select all, cut, copy, paste, undo and redo work in it too.
+ * after every edit, and `onEnter` gets Enter, which doesn't type a line break. Select all, cut,
+ * copy, paste, undo and redo work in it too.
  */
 class KeyboardFieldConnection(
     private val view: View,
     text: String,
+    private val onEnter: () -> Unit = {},
     private val onChange: (String) -> Unit,
 ) : BaseInputConnection(view, true) {
     private val editable: Editable = Editable.Factory.getInstance().newEditable(text)
@@ -137,10 +139,23 @@ class KeyboardFieldConnection(
         changed(true)
     }
 
+    // Enter keys that type a line break, rather than sending Enter
     override fun commitText(
         text: CharSequence?,
         newCursorPosition: Int,
-    ) = changed(super.commitText(text, newCursorPosition))
+    ): Boolean {
+        if (text != null && text.contains('\n')) {
+            onEnter()
+            return true
+        }
+        return changed(super.commitText(text, newCursorPosition))
+    }
+
+    // Enter in a field whose app asked for an action, like Search or Go
+    override fun performEditorAction(editorAction: Int): Boolean {
+        onEnter()
+        return true
+    }
 
     override fun setComposingText(
         text: CharSequence?,
@@ -188,9 +203,14 @@ class KeyboardFieldConnection(
                 Selection.setSelection(editable, if (end < editable.length) after(end) else end)
             }
 
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                onEnter()
+                return true
+            }
+
             else -> {
                 val char = event.unicodeChar
-                if (char != 0 && event.keyCode != KeyEvent.KEYCODE_ENTER) {
+                if (char != 0) {
                     return commitText(String(Character.toChars(char)), 1)
                 }
             }

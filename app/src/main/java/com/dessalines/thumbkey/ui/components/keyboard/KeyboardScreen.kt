@@ -1204,13 +1204,17 @@ fun KeyboardScreen(
             }
         }
 
+        // A search's results take the keys' place too while they're put away
+        val mainRowCount = keyboardDefinition.modes.main.arr.size
+        val searchResultsHeight = Dp(keyHeight * (if (search.typing) 2 else 2 + mainRowCount))
+
         if (search.target == KeyboardSearchTarget.SKETCH) {
             // Sketch mode's search, typed with the layout's keys below it
             Column {
                 SketchSearch(
                     state = sketch,
                     search = search,
-                    height = Dp(keyHeight * 2),
+                    height = searchResultsHeight,
                     vibrateOnTap = vibrateOnTap,
                     soundOnTap = soundOnTap,
                     onPick = { text ->
@@ -1224,14 +1228,14 @@ fun KeyboardScreen(
                     },
                     onClose = closeSearch,
                 )
-                Box { drawKeyboards() }
+                if (search.typing) Box { drawKeyboards() }
             }
         } else if (search.target == KeyboardSearchTarget.EMOJI) {
             // The emoji picker's search, typed with the layout's keys below it
             Column {
                 EmojiSearch(
                     state = search,
-                    height = Dp(keyHeight * 2),
+                    height = searchResultsHeight,
                     vibrateOnTap = vibrateOnTap,
                     soundOnTap = soundOnTap,
                     onPick = { emoji ->
@@ -1242,7 +1246,7 @@ fun KeyboardScreen(
                     },
                     onClose = closeSearch,
                 )
-                Box { drawKeyboards() }
+                if (search.typing) Box { drawKeyboards() }
             }
         } else if (search.target == KeyboardSearchTarget.CLIPBOARD) {
             // The clipboard history's search, typed with the layout's keys below it
@@ -1251,7 +1255,7 @@ fun KeyboardScreen(
                 ClipboardSearch(
                     state = search,
                     clipboardItems = clipboardItems,
-                    height = Dp(keyHeight * 2),
+                    height = searchResultsHeight,
                     keyPadding = keyPadding,
                     cornerRadius = cornerRadius,
                     vibrateOnTap = vibrateOnTap,
@@ -1278,7 +1282,7 @@ fun KeyboardScreen(
                     },
                     onClose = closeSearch,
                 )
-                Box { drawKeyboards() }
+                if (search.typing) Box { drawKeyboards() }
             }
         } else {
             drawKeyboards()

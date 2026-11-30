@@ -594,7 +594,7 @@ fun SketchSearch(
     val ctx = LocalContext.current
     val feedback = rememberSketchFeedback(vibrateOnTap, soundOnTap)
     val charset = produceState<Charset?>(null) { value = runCatching { SketchRecognizer.get(ctx).charset }.getOrNull() }.value
-    val field = rememberRedirectedField(search.query) { search.query = it }
+    val field = rememberRedirectedField(search)
 
     val list = state.list ?: SketchList.Candidates
     val rows =
@@ -623,7 +623,7 @@ fun SketchSearch(
         }
         SearchBar(
             field = field,
-            query = search.query,
+            state = search,
             hint = stringResource(R.string.sketch_search_hint),
             onClose = onClose,
         )
