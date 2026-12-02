@@ -392,8 +392,9 @@ Possible values for `keyAction` are:
 - `HideKeyboard`
 - `StartComposeCombo` # The compose key. See [Compose combo](#compose-combo).
 - `Noop` # No operation. Does nothing.
+- `NormalizeLastKey` # Appends a combining mark and normalizes it with the previous character. The mark is taken from `text`, which is required. See [Example 5](#example-5).
 
-`keyAction` and `text` cannot be used together.
+`keyAction` and `text` cannot be used together, except for `NormalizeLastKey`, which requires `text`.
 
 `StartComposeCombo` works on any layout except the Korean ones, which already process their own input.
 
@@ -436,6 +437,20 @@ ENMessagEase:
 ```
 
 Note that the `text` field contains only one character: the combining diacritic, while the `displayText` field contains two characters: the dotted circle and the combining diacritic.
+
+To combine the diacritic with the previous character into a single normalized character (e.g. `a` followed by `◌́` becomes `á`), add `keyAction: NormalizeLastKey`:
+
+```yaml
+ENMessagEase:
+  main:
+    key0_0:
+      topLeft:
+        text: "́"
+        displayText: "◌́"
+        keyAction: NormalizeLastKey
+```
+
+The same works for `swipeReturnAction: NormalizeLastKey`, with the combining diacritic in `swipeReturnText`.
 
 #### Example 6
 
