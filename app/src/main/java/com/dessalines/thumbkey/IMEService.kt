@@ -5,9 +5,11 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
+import android.hardware.input.InputManager
 import android.inputmethodservice.InputMethodService
 import android.util.Log
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -209,6 +211,7 @@ class IMEService :
         super.onCreate()
         savedStateRegistryController.performRestore(null)
         handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        getSystemService(InputManager::class.java)?.registerInputDeviceListener(inputDeviceListener, null)
 
         val app = application as ThumbkeyApplication
         isFloatingMode =
@@ -286,6 +289,7 @@ class IMEService :
     }
 
     override fun onDestroy() {
+        getSystemService(InputManager::class.java)?.unregisterInputDeviceListener(inputDeviceListener)
         clipboardManager?.stopListening()
         clipboardManager = null
         super.onDestroy()
@@ -327,9 +331,30 @@ class IMEService :
         // Always call super implementation because Android docs says:
         // "If you override this method you must call through to the superclass implementation."
         // https://developer.android.com/reference/android/inputmethodservice/InputMethodService#onEvaluateInputViewShown()
-        return super.onEvaluateInputViewShown() ||
-            showOnScreenKeyboard
+        val superShown = super.onEvaluateInputViewShown()
+        if (showOnScreenKeyboard) return true
+
+        // Some docks / lapdocks aren't reflected in the Configuration, so check input devices too.
+        return superShown && !hasPhysicalKeyboard()
     }
+
+    private fun hasPhysicalKeyboard(): Boolean =
+        InputDevice.getDeviceIds().any { id ->
+            InputDevice.getDevice(id)?.let { device ->
+                !device.isVirtual &&
+                    device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC &&
+                    device.supportsSource(InputDevice.SOURCE_KEYBOARD)
+            } ?: false
+        }
+
+    private val inputDeviceListener =
+        object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = updateInputViewShown()
+
+            override fun onInputDeviceRemoved(deviceId: Int) = updateInputViewShown()
+
+            override fun onInputDeviceChanged(deviceId: Int) = updateInputViewShown()
+        }
 
     // Disable the fullscreen text editor if set by the user
     override fun onUpdateExtractingVisibility(ei: EditorInfo) {
