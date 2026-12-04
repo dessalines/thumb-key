@@ -31,6 +31,15 @@ class ClipboardRepository(
         }
     }
 
+    /**
+     * Sets `item`'s timestamp to now, as when it's pasted from the history. Clips are ordered
+     * by timestamp, and the oldest unpinned ones are the first dropped at the size limit.
+     */
+    @WorkerThread
+    suspend fun updateTimestampToNow(item: ClipboardItem) {
+        clipboardItemDao.update(item.copy(timestamp = System.currentTimeMillis()))
+    }
+
     @WorkerThread
     suspend fun togglePin(item: ClipboardItem) {
         clipboardItemDao.update(item.copy(isPinned = !item.isPinned))

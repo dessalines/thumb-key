@@ -6,8 +6,10 @@ import android.graphics.Rect
 import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -15,6 +17,8 @@ import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.compose.ui.unit.IntRect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -33,6 +37,7 @@ import com.dessalines.thumbkey.db.DEFAULT_POSITION
 import com.dessalines.thumbkey.db.DEFAULT_SHOW_ON_SCREEN_KEYBOARD
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_IME_MODE
 import com.dessalines.thumbkey.db.DEFAULT_USE_PRIVATE_CLIPBOARD
+import com.dessalines.thumbkey.ui.components.keyboard.KeyboardSearchState
 import com.dessalines.thumbkey.ui.components.keyboard.SketchState
 import com.dessalines.thumbkey.utils.ImeSwitchMode
 import com.dessalines.thumbkey.utils.KeyboardDefinition
@@ -92,8 +97,12 @@ class IMEService :
     /** The app's text field, even while the keys type into the keyboard's own field. */
     val appInputConnection: InputConnection get() = super.getCurrentInputConnection()
 
+    // The emoji, clipboard and sketch mode searches' queries, kept while the keyboard is closed
+    // and opened again
+    val searchState = KeyboardSearchState()
+
     // Sketch mode's drawing, kept while the keyboard is closed and opened again
-    val sketchState = SketchState()
+    val sketchState = SketchState(searchState)
     private var clipboardManager: ThumbKeyClipboardManager? = null
     private var isFloatingMode: Boolean = false
     private var floatingPanelBounds: Rect? = null
@@ -170,6 +179,66 @@ class IMEService :
         }
     }
 
+    // Leaves the open search for the main keyboard. The system's Back calls it while a search is
+    // open, instead of hiding the keyboard. Only KeyboardScreen can change its own state, so it
+    // sets this while it's shown.
+    var backFromSearch: (() -> Unit)? = null
+
+    // Android 13+ sends the back gesture, and Back, to this callback while it's registered.
+    // Older versions send Back to onKeyDown and onKeyUp.
+    private val searchBackCallback by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            OnBackInvokedCallback { backFromSearch?.invoke() }
+        } else {
+            null
+        }
+    }
+
+    // Whether the system's Back went down while a search was open, so its release leaves it
+    private var backLeavesSearch = false
+
+    /**
+     * Makes the system's Back leave the search while one is open. KeyboardScreen calls this
+     * whenever a search opens or closes. While `searchBackCallback` is registered, it gets Back
+     * instead of the keyboard's default handler, which hides the keyboard, so it's registered
+     * only during a search. Below Android 13 there's nothing to register: onKeyDown and onKeyUp
+     * check for an open search themselves.
+     */
+    fun setBackLeavesSearch(searchOpen: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val dispatcher = window?.window?.onBackInvokedDispatcher ?: return
+        val callback = searchBackCallback as OnBackInvokedCallback
+        if (searchOpen) {
+            // Registered after the keyboard's own, so it comes first
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        } else {
+            dispatcher.unregisterOnBackInvokedCallback(callback)
+        }
+    }
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && searchState.target != null && backFromSearch != null) {
+            backLeavesSearch = true
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK && backLeavesSearch) {
+            backLeavesSearch = false
+            if (!event.isCanceled) backFromSearch?.invoke()
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
     /**
      * This is called every time the keyboard is brought up.
      * You can't use onCreate, because that can't pick up new numeric inputs
@@ -180,10 +249,10 @@ class IMEService :
     ) {
         super.onStartInput(attribute, restarting)
         setInputRedirect(null)
-        // A new keyboard opens on the letters: close sketch mode's search and lists, but keep
-        // its drawing
-        sketchState.searching = false
+        // A new keyboard opens on the letters: close the searches and sketch mode's list, but
+        // keep its drawing
         sketchState.list = null
+        searchState.target = null
         val app = application as ThumbkeyApplication
         isFloatingMode =
             isFloatingPosition(
@@ -354,6 +423,10 @@ class IMEService :
         // Running after it would let the processor write its pending text a second time.
         currentKeyboardDefinition?.settings?.textProcessor?.handleFinishInput(this)
         super.onFinishInputView(finishingInput)
+        // Hiding the keyboard closes any search, so it opens on the keys next time
+        setInputRedirect(null)
+        searchState.target = null
+        setBackLeavesSearch(false)
     }
 
     private var ignoreCursorMove: Boolean = false
