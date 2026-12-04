@@ -392,8 +392,9 @@ Possible values for `keyAction` are:
 - `HideKeyboard`
 - `StartComposeCombo` # The compose key. See [Compose combo](#compose-combo).
 - `Noop` # No operation. Does nothing.
+- `NormalizeLastKey` # Appends a combining mark and normalizes it with the previous character. The mark is taken from `text`, which is required. See [Example 5](#example-5).
 
-`keyAction` and `text` cannot be used together.
+`keyAction` and `text` cannot be used together, except for `NormalizeLastKey`, which requires `text`.
 
 `StartComposeCombo` works on any layout except the Korean ones, which already process their own input.
 
