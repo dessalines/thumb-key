@@ -246,9 +246,8 @@ fun modifyKeyC(
         return keyC
     }
 
-    val keyActionKeyC = getCommonKeyCFromKeyAction(keyCSerializable.keyAction, keyCSerializable.text)
-    val swipeReturnActionKeyC =
-        getCommonKeyCFromKeyAction(keyCSerializable.swipeReturnAction, keyCSerializable.swipeReturnText)
+    val keyActionKeyC = getCommonKeyCFromKeyAction(keyCSerializable.keyAction)
+    val swipeReturnActionKeyC = getCommonKeyCFromKeyAction(keyCSerializable.swipeReturnAction)
     checkTextAndKeyActionValidity(keyActionKeyC, swipeReturnActionKeyC, keyCSerializable)
     if (keyCSerializable.remove) {
         return null
@@ -256,7 +255,8 @@ fun modifyKeyC(
 
     return (keyC ?: KeyC(action = Noop)).copy {
         keyCSerializable.text?.let {
-            KeyC.action.set(CommitText(it))
+            val normalize = keyCSerializable.keyAction == KeyActionSerializable.NormalizeLastKey
+            KeyC.action.set(if (normalize) KeyAction.NormalizeLastKey(it) else CommitText(it))
             KeyC.display.set(TextDisplay(it))
             KeyC.capsModeDisplay.set(null)
         }
@@ -297,21 +297,20 @@ fun modifyLongPress(
         return keyAction
     }
 
-    val keyActionKeyC = getCommonKeyCFromKeyAction(keyCSerializable.keyAction, keyCSerializable.text)
-    val swipeReturnActionKeyC =
-        getCommonKeyCFromKeyAction(keyCSerializable.swipeReturnAction, keyCSerializable.swipeReturnText)
+    val keyActionKeyC = getCommonKeyCFromKeyAction(keyCSerializable.keyAction)
+    val swipeReturnActionKeyC = getCommonKeyCFromKeyAction(keyCSerializable.swipeReturnAction)
     checkTextAndKeyActionValidity(keyActionKeyC, swipeReturnActionKeyC, keyCSerializable)
 
     if (keyCSerializable.remove) {
         return null
     }
 
-    keyActionKeyC?.let {
-        return it.action
-    }
-
     keyCSerializable.text?.let {
         return CommitText(it)
+    }
+
+    keyActionKeyC?.let {
+        return it.action
     }
 
     return keyAction
@@ -322,10 +321,7 @@ fun checkTextAndKeyActionValidity(
     swipeReturnActionKeyC: KeyC?,
     keyCSerializable: KeyCSerializable,
 ) {
-    if (keyActionKeyC != null &&
-        keyCSerializable.text != null &&
-        keyCSerializable.keyAction != KeyActionSerializable.NormalizeLastKey
-    ) {
+    if (keyActionKeyC != null && keyCSerializable.text != null) {
         throw IllegalArgumentException(
             "Properties `text` and `keyAction` cannot both be used:\n${
                 getYaml().encodeToString(
@@ -335,10 +331,7 @@ fun checkTextAndKeyActionValidity(
             }",
         )
     }
-    if (swipeReturnActionKeyC != null &&
-        keyCSerializable.swipeReturnText != null &&
-        keyCSerializable.swipeReturnAction != KeyActionSerializable.NormalizeLastKey
-    ) {
+    if (swipeReturnActionKeyC != null && keyCSerializable.swipeReturnText != null) {
         throw IllegalArgumentException(
             "Properties `swipeReturnText` and `swipeReturnAction` cannot both be used:\n${
                 getYaml().encodeToString(
@@ -350,10 +343,7 @@ fun checkTextAndKeyActionValidity(
     }
 }
 
-fun getCommonKeyCFromKeyAction(
-    keyActionSerializable: KeyActionSerializable?,
-    text: String?,
-): KeyC? =
+fun getCommonKeyCFromKeyAction(keyActionSerializable: KeyActionSerializable?): KeyC? =
     when (keyActionSerializable) {
         KeyActionSerializable.ToggleNumericMode -> TOGGLE_NUMERIC_MODE_TRUE_KEYC
         KeyActionSerializable.ToggleABCMode -> TOGGLE_NUMERIC_MODE_FALSE_KEYC
@@ -395,8 +385,7 @@ fun getCommonKeyCFromKeyAction(
         KeyActionSerializable.HideKeyboard -> HIDE_KEYBOARD_KEYC
         KeyActionSerializable.StartComposeCombo -> COMPOSE_COMBO_KEYC
         KeyActionSerializable.Noop -> NOOP_KEYC
-        KeyActionSerializable.NormalizeLastKey -> text?.let { KeyC(action = KeyAction.NormalizeLastKey(it), display = TextDisplay(it)) }
-        null -> null
+        KeyActionSerializable.NormalizeLastKey, null -> null
     }
 
 fun getYaml(): Yaml =
