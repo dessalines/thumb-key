@@ -255,7 +255,7 @@ fun modifyKeyC(
     }
 
     return (keyC ?: KeyC(action = Noop)).copy {
-        keyCSerializable.text?.takeIf { keyActionKeyC == null }?.let {
+        keyCSerializable.text?.let {
             KeyC.action.set(CommitText(it))
             KeyC.display.set(TextDisplay(it))
             KeyC.capsModeDisplay.set(null)
@@ -268,7 +268,7 @@ fun modifyKeyC(
             KeyC.capsModeDisplay.set(it.capsModeDisplay)
         }
 
-        keyCSerializable.swipeReturnText?.takeIf { swipeReturnActionKeyC == null }?.let {
+        keyCSerializable.swipeReturnText?.let {
             KeyC.swipeReturnAction.set(CommitText(it))
         }
 
@@ -306,12 +306,12 @@ fun modifyLongPress(
         return null
     }
 
-    keyCSerializable.text?.takeIf { keyActionKeyC == null }?.let {
-        return CommitText(it)
-    }
-
     keyActionKeyC?.let {
         return it.action
+    }
+
+    keyCSerializable.text?.let {
+        return CommitText(it)
     }
 
     return keyAction
@@ -322,28 +322,6 @@ fun checkTextAndKeyActionValidity(
     swipeReturnActionKeyC: KeyC?,
     keyCSerializable: KeyCSerializable,
 ) {
-    if (keyCSerializable.keyAction == KeyActionSerializable.NormalizeLastKey && keyCSerializable.text == null) {
-        throw IllegalArgumentException(
-            "Property `keyAction: NormalizeLastKey` requires `text`:\n${
-                getYaml().encodeToString(
-                    KeyCSerializable.serializer(),
-                    keyCSerializable,
-                )
-            }",
-        )
-    }
-    if (keyCSerializable.swipeReturnAction == KeyActionSerializable.NormalizeLastKey &&
-        keyCSerializable.swipeReturnText == null
-    ) {
-        throw IllegalArgumentException(
-            "Property `swipeReturnAction: NormalizeLastKey` requires `swipeReturnText`:\n${
-                getYaml().encodeToString(
-                    KeyCSerializable.serializer(),
-                    keyCSerializable,
-                )
-            }",
-        )
-    }
     if (keyActionKeyC != null &&
         keyCSerializable.text != null &&
         keyCSerializable.keyAction != KeyActionSerializable.NormalizeLastKey
