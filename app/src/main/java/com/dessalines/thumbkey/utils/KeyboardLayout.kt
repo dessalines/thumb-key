@@ -84,6 +84,7 @@ import com.dessalines.thumbkey.keyboards.KB_EN_RO_HYPER
 import com.dessalines.thumbkey.keyboards.KB_EN_RO_HYPER_SPACE
 import com.dessalines.thumbkey.keyboards.KB_EN_RO_THUMBKEY
 import com.dessalines.thumbkey.keyboards.KB_EN_RSINOA
+import com.dessalines.thumbkey.keyboards.KB_EN_SK_HYPER
 import com.dessalines.thumbkey.keyboards.KB_EN_SK_THUMBKEY
 import com.dessalines.thumbkey.keyboards.KB_EN_SV_THUMBKEY_PROGRAMMING
 import com.dessalines.thumbkey.keyboards.KB_EN_SYMBOLS_NUMBERS_ARROWS_TWO_HANDS
@@ -494,4 +495,5 @@ enum class KeyboardLayout(
     ENMessagEaseComposeCombo(KB_EN_MESSAGEASE_COMPOSE_COMBO), // english messagease compose combo
     BNThumbKeyAvro(KB_BN_THUMBKEY_AVRO), // বাংলা avro thumb-key
     DEThumbKey4x3SymNum(KB_DE_THUMBKEY_4x3_SYMNUM), // deutsch thumb-key 4x3 symnum",
+    ENSKHyper(KB_EN_SK_HYPER), // english slovenčina hyper
 }
