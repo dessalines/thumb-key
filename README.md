@@ -438,20 +438,6 @@ ENMessagEase:
 
 Note that the `text` field contains only one character: the combining diacritic, while the `displayText` field contains two characters: the dotted circle and the combining diacritic.
 
-To combine the diacritic with the previous character into a single normalized character (e.g. `a` followed by `◌́` becomes `á`), add `keyAction: NormalizeLastKey`:
-
-```yaml
-ENMessagEase:
-  main:
-    key0_0:
-      topLeft:
-        text: "́"
-        displayText: "◌́"
-        keyAction: NormalizeLastKey
-```
-
-The same works for `swipeReturnAction: NormalizeLastKey`, with the combining diacritic in `swipeReturnText`.
-
 #### Example 6
 
 ```yaml
