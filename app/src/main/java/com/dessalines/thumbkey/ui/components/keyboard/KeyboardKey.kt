@@ -161,11 +161,11 @@ fun KeyboardKey(
         // Necessary for swipe settings to get updated correctly
         val id =
             key.toString() + ghostKey.toString() + animationHelperSpeed + animationSpeed + autoCapitalize +
-                    vibrateOnTap + vibrateOnSlide + soundOnTap + legendHeight + legendWidth + minSwipeLength +
-                    slideSensitivity + slideEnabled + slideCursorMovementMode + slideSpacebarDeadzoneEnabled +
-                    slideBackspaceDeadzoneEnabled + dragReturnEnabled + circularDragEnabled +
-                    clockwiseDragAction.ordinal + counterclockwiseDragAction.ordinal +
-                    slideHoldEnabled
+                vibrateOnTap + vibrateOnSlide + soundOnTap + legendHeight + legendWidth + minSwipeLength +
+                slideSensitivity + slideEnabled + slideCursorMovementMode + slideSpacebarDeadzoneEnabled +
+                slideBackspaceDeadzoneEnabled + dragReturnEnabled + circularDragEnabled +
+                clockwiseDragAction.ordinal + counterclockwiseDragAction.ordinal +
+                slideHoldEnabled
 
         val ctx = LocalContext.current
         val ime = ctx as IMEService
@@ -266,9 +266,13 @@ fun KeyboardKey(
                         }
                     }
                 if (slideHoldReturnDetected) {
-                    if (dir == SwipeDirection.RIGHT) nextWordAfterCursor(ime) else previousWordBeforeCursor(
-                        ime
-                    )
+                    if (dir == SwipeDirection.RIGHT) {
+                        nextWordAfterCursor(ime)
+                    } else {
+                        previousWordBeforeCursor(
+                            ime,
+                        )
+                    }
                 } else {
                     sendDownUpKeyEvent(ime.currentInputConnection, keyCode)
                 }
@@ -472,8 +476,10 @@ fun KeyboardKey(
                             offsetY += y
                             val offset = Offset(offsetX, offsetY)
                             positions += offset
-                            if (offset.getDistanceSquared() > maxOffset.getDistanceSquared()) maxOffset =
-                                offset
+                            if (offset.getDistanceSquared() > maxOffset.getDistanceSquared()) {
+                                maxOffset =
+                                    offset
+                            }
 
                             // First detection is large enough to preserve swipe actions.
                             val slideOffsetTrigger = (keySize.dp.toPx() * 0.75) + minSwipeLength
@@ -526,17 +532,19 @@ fun KeyboardKey(
                                             // reset offsetX, do not reset offsetY when sliding, it will break selecting
                                             offsetX = 0f
                                             // selection has changed; give feedback
-                                            if (vibrateOnSlide) view.performHapticFeedback(
-                                                slideHapticConstant
-                                            )
+                                            if (vibrateOnSlide) {
+                                                view.performHapticFeedback(
+                                                    slideHapticConstant,
+                                                )
+                                            }
                                         }
                                     }
                                 } else if ((
-                                            slideSpacebarDeadzoneEnabled &&
-                                                    (abs(offsetX) > slideOffsetTrigger) &&
-                                                    // if we've gone past the deadzone
-                                                    (!hasSlideMoveCursorTriggered)
-                                            ) ||
+                                        slideSpacebarDeadzoneEnabled &&
+                                            (abs(offsetX) > slideOffsetTrigger) &&
+                                            // if we've gone past the deadzone
+                                            (!hasSlideMoveCursorTriggered)
+                                    ) ||
                                     // OR we don't use the deadzone
                                     ((!hasSlideMoveCursorTriggered) && (!slideSpacebarDeadzoneEnabled)) ||
                                     // OR we have already started slide gesture mode.
@@ -580,7 +588,7 @@ fun KeyboardKey(
                                             offsetX,
                                             timeOfLastAccelerationInput,
                                             slideCursorMovementMode,
-                                            slideSensitivity
+                                            slideSensitivity,
                                         )
                                     timeOfLastAccelerationInput = System.currentTimeMillis()
                                     if (cursorMovement > 0) {
@@ -613,9 +621,11 @@ fun KeyboardKey(
                                         // reset offsetX, do not reset offsetY when sliding, it will break selecting
                                         offsetX = 0f
                                         // selection has changed; give feedback
-                                        if (vibrateOnSlide) view.performHapticFeedback(
-                                            slideHapticConstant
-                                        )
+                                        if (vibrateOnSlide) {
+                                            view.performHapticFeedback(
+                                                slideHapticConstant,
+                                            )
+                                        }
                                     }
                                 }
                             } else if (key.slideType == SlideType.DELETE && slideEnabled) {
@@ -623,9 +633,9 @@ fun KeyboardKey(
                                     timeOfLastAccelerationInput = System.currentTimeMillis()
                                     // Activate selection, first detection is large enough to preserve swipe actions.
                                     if ((
-                                                slideBackspaceDeadzoneEnabled &&
-                                                        (abs(offsetX) > slideOffsetTrigger)
-                                                ) ||
+                                            slideBackspaceDeadzoneEnabled &&
+                                                (abs(offsetX) > slideOffsetTrigger)
+                                        ) ||
                                         !slideBackspaceDeadzoneEnabled
                                     ) {
                                         // reset offsetX, do not reset offsetY when sliding, it will break selecting
@@ -638,7 +648,7 @@ fun KeyboardKey(
                                             offsetX,
                                             timeOfLastAccelerationInput,
                                             slideCursorMovementMode,
-                                            slideSensitivity
+                                            slideSensitivity,
                                         )
                                     timeOfLastAccelerationInput = System.currentTimeMillis()
                                     if (cursorMovement >= 1 || cursorMovement <= -1) {
@@ -654,9 +664,11 @@ fun KeyboardKey(
                                         // reset offsetX, do not reset offsetY when sliding, it will break selecting
                                         offsetX = 0f
                                         // selection has changed; give feedback
-                                        if (vibrateOnSlide) view.performHapticFeedback(
-                                            slideHapticConstant
-                                        )
+                                        if (vibrateOnSlide) {
+                                            view.performHapticFeedback(
+                                                slideHapticConstant,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -695,89 +707,90 @@ fun KeyboardKey(
                                 // swipe-and-return recognition
                                 val finalOffsetSmallEnough =
                                     finalOffset.getDistance() <= finalOffsetThreshold ||
-                                            (
-                                                    swipeDirection(
-                                                        finalOffset.x,
-                                                        finalOffset.y,
-                                                        minSwipeLength,
-                                                        key.swipeType
-                                                    )?.equals(
-                                                        swipeDirection(
-                                                            maxOffset.x,
-                                                            maxOffset.y,
-                                                            minSwipeLength,
-                                                            key.swipeType
-                                                        ),
-                                                    ) != true
-                                                    )
+                                        (
+                                            swipeDirection(
+                                                finalOffset.x,
+                                                finalOffset.y,
+                                                minSwipeLength,
+                                                key.swipeType,
+                                            )?.equals(
+                                                swipeDirection(
+                                                    maxOffset.x,
+                                                    maxOffset.y,
+                                                    minSwipeLength,
+                                                    key.swipeType,
+                                                ),
+                                            ) != true
+                                        )
 
                                 val maxOffsetDistance = maxOffset.getDistance().toDouble()
                                 val maxOffsetBigEnough = maxOffsetDistance >= maxOffsetThreshold
                                 val (resolvedAction, originDirection) =
                                     (
-                                            if (maxOffsetBigEnough && finalOffsetSmallEnough) {
-                                                (
-                                                        if (circularDragEnabled) {
-                                                            val circularDragActions =
-                                                                mapOf(
-                                                                    CircularDragAction.OppositeCase to oppositeCaseKey?.center?.action,
-                                                                    CircularDragAction.Numeric to numericKey?.center?.action,
-                                                                )
-                                                            circularDirection(
-                                                                positions,
-                                                                finalOffsetThreshold,
-                                                                minSwipeLength
-                                                            )
-                                                                ?.let {
-                                                                    when (it) {
-                                                                        CircularDirection.Clockwise -> {
-                                                                            circularDragActions[clockwiseDragAction]
-                                                                        }
-
-                                                                        CircularDirection.Counterclockwise -> {
-                                                                            circularDragActions[counterclockwiseDragAction]
-                                                                        }
-                                                                    }
-                                                                }?.let { it to null }
-                                                        } else {
-                                                            null
-                                                        }
-                                                        ) ?: (
-                                                        if (dragReturnEnabled) {
-                                                            val swipeDir =
-                                                                swipeDirection(
-                                                                    maxOffset.x,
-                                                                    maxOffset.y,
-                                                                    minSwipeLength,
-                                                                    if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
-                                                                )
-                                                            (
-                                                                    key.getSwipe(swipeDir)?.swipeReturnAction
-                                                                        ?: oppositeCaseKey?.getSwipe(
-                                                                            swipeDir
-                                                                        )?.action
-                                                                        ?: ghostKey?.getSwipe(
-                                                                            swipeDir
-                                                                        )?.swipeReturnAction
-                                                                    )?.let { it to swipeDir }
-                                                        } else {
-                                                            null
-                                                        }
+                                        if (maxOffsetBigEnough && finalOffsetSmallEnough) {
+                                            (
+                                                if (circularDragEnabled) {
+                                                    val circularDragActions =
+                                                        mapOf(
+                                                            CircularDragAction.OppositeCase to oppositeCaseKey?.center?.action,
+                                                            CircularDragAction.Numeric to numericKey?.center?.action,
                                                         )
-                                            } else {
-                                                val swipeDir =
-                                                    swipeDirection(
-                                                        offsetX,
-                                                        offsetY,
+                                                    circularDirection(
+                                                        positions,
+                                                        finalOffsetThreshold,
                                                         minSwipeLength,
-                                                        if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
-                                                    )
-                                                (
-                                                        key.getSwipe(swipeDir)?.action
-                                                            ?: ghostKey?.getSwipe(swipeDir)?.action
-                                                        )?.let { it to swipeDir }
-                                            }
-                                            ) ?: (key.center.action to null)
+                                                    )?.let {
+                                                        when (it) {
+                                                            CircularDirection.Clockwise -> {
+                                                                circularDragActions[clockwiseDragAction]
+                                                            }
+
+                                                            CircularDirection.Counterclockwise -> {
+                                                                circularDragActions[counterclockwiseDragAction]
+                                                            }
+                                                        }
+                                                    }?.let { it to null }
+                                                } else {
+                                                    null
+                                                }
+                                            ) ?: (
+                                                if (dragReturnEnabled) {
+                                                    val swipeDir =
+                                                        swipeDirection(
+                                                            maxOffset.x,
+                                                            maxOffset.y,
+                                                            minSwipeLength,
+                                                            if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
+                                                        )
+                                                    (
+                                                        key.getSwipe(swipeDir)?.swipeReturnAction
+                                                            ?: oppositeCaseKey
+                                                                ?.getSwipe(
+                                                                    swipeDir,
+                                                                )?.action
+                                                            ?: ghostKey
+                                                                ?.getSwipe(
+                                                                    swipeDir,
+                                                                )?.swipeReturnAction
+                                                    )?.let { it to swipeDir }
+                                                } else {
+                                                    null
+                                                }
+                                            )
+                                        } else {
+                                            val swipeDir =
+                                                swipeDirection(
+                                                    offsetX,
+                                                    offsetY,
+                                                    minSwipeLength,
+                                                    if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
+                                                )
+                                            (
+                                                key.getSwipe(swipeDir)?.action
+                                                    ?: ghostKey?.getSwipe(swipeDir)?.action
+                                            )?.let { it to swipeDir }
+                                        }
+                                    ) ?: (key.center.action to null)
                                 action = resolvedAction
 
                                 performKeyAction(
@@ -898,7 +911,7 @@ fun KeyboardKey(
             lerp(
                 xPadding,
                 xPadding +
-                        keyRadiusAdd,
+                    keyRadiusAdd,
                 radiusPercent,
             )
         val diagonalYPadding =
@@ -972,7 +985,7 @@ fun KeyboardKey(
                     (keySize - keyBorderWidth).dp,
                     hideLetters,
                     hideSymbols,
-                    capsLock
+                    capsLock,
                 )
             }
 
