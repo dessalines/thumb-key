@@ -1,3 +1,31 @@
+## What's Changed in 6.0.0
+
+- Configure KeyboardKey to not get default system interaction sounds by @CyberGlitch in [#2117](https://github.com/dessalines/thumb-key/pull/2117)
+- Add search to the emoji picker and clipboard history by @Toldry in [#2107](https://github.com/dessalines/thumb-key/pull/2107)
+- fix: send paired ACTION_DOWN and ACTION_UP key events by @inrumi in [#2110](https://github.com/dessalines/thumb-key/pull/2110)
+- fix: auto-capitalize lone 'i' after start of text, newlines, and opening punctuation by @inrumi in [#2111](https://github.com/dessalines/thumb-key/pull/2111)
+- fix: bound selection lookups and guard inactive selections by @inrumi in [#2109](https://github.com/dessalines/thumb-key/pull/2109)
+- fix: ignore sensitive clipboard items and stop logging user input by @inrumi in [#2108](https://github.com/dessalines/thumb-key/pull/2108)
+- Add floating mode, keyboard opacity, key animations, and swipe trail by @inrumi in [#2101](https://github.com/dessalines/thumb-key/pull/2101)
+- Key "hitbox deadzones" fix by @CyberGlitch in [#2102](https://github.com/dessalines/thumb-key/pull/2102)
+- Launch FUTO and other voice IMEs from the mic swipe by @mvanhorn in [#2092](https://github.com/dessalines/thumb-key/pull/2092)
+
+## New Contributors
+
+- @inrumi made their first contribution in [#2110](https://github.com/dessalines/thumb-key/pull/2110)
+
+**Full Changelog**: https://github.com/dessalines/thumb-key/compare/pr-1-screenshots...6.0.0
+
+## What's Changed in pr-1-screenshots
+
+- Update keyboard position cycle order in Utils.kt by @CyberGlitch in [#2089](https://github.com/dessalines/thumb-key/pull/2089)
+
+## New Contributors
+
+- @CyberGlitch made their first contribution in [#2089](https://github.com/dessalines/thumb-key/pull/2089)
+
+**Full Changelog**: https://github.com/dessalines/thumb-key/compare/5.1.22...pr-1-screenshots
+
 ## What's Changed in 5.1.22
 
 - Add README example that adds compose combo key by @matthijskooijman in [#2084](https://github.com/dessalines/thumb-key/pull/2084)
