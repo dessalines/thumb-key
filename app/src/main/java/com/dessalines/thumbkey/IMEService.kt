@@ -1,5 +1,6 @@
 package com.dessalines.thumbkey
 
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Rect
@@ -7,6 +8,7 @@ import android.graphics.Region
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
+import android.text.InputType
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
@@ -16,6 +18,7 @@ import android.view.Window
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethod
 import android.widget.LinearLayout
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -316,11 +319,14 @@ class IMEService :
         applyFloatingWindowLayout(win, isFullscreen, isCandidatesOnly)
     }
 
+    // The framework only shows its copy of the text field, the extract view, in fullscreen mode,
+    // so a watch uses that mode when showTypedText says so. Elsewhere the framework decides, as
+    // before. A floating keyboard is never fullscreen.
     override fun onEvaluateFullscreenMode(): Boolean =
-        if (isFloatingMode) {
-            false
-        } else {
-            super.onEvaluateFullscreenMode()
+        when {
+            isFloatingMode -> false
+            watch -> showTypedText(currentInputEditorInfo)
+            else -> super.onEvaluateFullscreenMode()
         }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -400,15 +406,68 @@ class IMEService :
             showOnScreenKeyboard
     }
 
-    // Disable the fullscreen text editor if set by the user
+    private val watch by lazy { packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) }
+
+    // Wear's text input screen doesn't show what you type, it leaves that to the keyboard. Show a
+    // copy of it above the keys, even when the app asks for no fullscreen or no extract UI, unless
+    // the user turned off the fullscreen editor. A text field of type null has no text to show.
+    private fun showTypedText(ei: EditorInfo?): Boolean =
+        watch &&
+            ei != null &&
+            ei.inputType != InputType.TYPE_NULL &&
+            !fullscreenEditorDisabled()
+
+    private fun fullscreenEditorDisabled(): Boolean {
+        val settings = (application as ThumbkeyApplication).appSettingsRepository.appSettings.value
+        return (settings?.disableFullscreenEditor ?: DEFAULT_DISABLE_FULLSCREEN_EDITOR).toBool()
+    }
+
+    // The framework only opens a fullscreen keyboard when the user asks for it. On a watch every
+    // request to open counts as the user's, which also lifts the rule against opening by itself
+    // while a hardware keyboard is connected. Phones keep both rules. Since API 36 every request
+    // already counts as the user's and SHOW_EXPLICIT is deprecated since API 37, but older versions
+    // check it.
+    @Suppress("DEPRECATION")
+    override fun onShowInputRequested(
+        flags: Int,
+        configChange: Boolean,
+    ): Boolean = super.onShowInputRequested(if (watch) flags or InputMethod.SHOW_EXPLICIT else flags, configChange)
+
+    override fun onStartInputView(
+        editorInfo: EditorInfo?,
+        restarting: Boolean,
+    ) {
+        super.onStartInputView(editorInfo, restarting)
+        // The framework only checks for fullscreen mode when the keyboard opens, not when it moves
+        // to another text field
+        if (watch) updateFullscreenMode()
+    }
+
+    // Disable the fullscreen text editor if set by the user. On a watch the typed text is shown
+    // even when the app asks for no extract UI.
     override fun onUpdateExtractingVisibility(ei: EditorInfo) {
-        val settingsRepo = (application as ThumbkeyApplication).appSettingsRepository
-        val settings = settingsRepo.appSettings.getValue()
-        if ((settings?.disableFullscreenEditor ?: DEFAULT_DISABLE_FULLSCREEN_EDITOR).toBool()) {
+        if (showTypedText(ei)) {
+            setExtractViewShown(true)
+            return
+        }
+        if (fullscreenEditorDisabled()) {
             ei.imeOptions =
                 ei.imeOptions or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
         }
         super.onUpdateExtractingVisibility(ei)
+    }
+
+    // Leave out the action button next to the typed text on a round screen, where it takes width
+    // the text needs, unless the keyboard's return key can't do the same. Android still shows it
+    // when the app gives the action its own label.
+    override fun onUpdateExtractingViews(ei: EditorInfo) {
+        if (watch &&
+            resources.configuration.isScreenRound &&
+            (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0
+        ) {
+            ei.imeOptions = ei.imeOptions or EditorInfo.IME_FLAG_NO_ACCESSORY_ACTION
+        }
+        super.onUpdateExtractingViews(ei)
     }
 
     fun didCursorMove(): Boolean = cursorMoved
