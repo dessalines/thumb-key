@@ -180,4 +180,9 @@
     <string name="key_animation_from_origin">Från tangentposition</string>
     <string name="swipe_trail">Svepspår</string>
     <string name="swipe_trail_summary">Visa ett spår när du sveper över tangenterna</string>
+    <string name="search_back">Tillbaka</string>
+    <string name="emoji_search_hint">Sök efter emoji</string>
+    <string name="emoji_search_no_matches">Ingen emojimatchning</string>
+    <string name="clipboard_search_hint">Sök i urklipp</string>
+    <string name="clipboard_search_no_matches">Inga urklipp matchar</string>
 </resources>
