@@ -251,4 +251,5 @@ val KB_TOK_SITELEN_THUMBKEY_EMOJI: KeyboardDefinition =
                 shifted = KB_TOK_SITELEN_THUMBKEY_EMOJI_SHIFTED,
                 numeric = NUMERIC_KEYBOARD,
             ),
+        settings = KeyboardDefinitionSettings(autoShift = false),
     )
