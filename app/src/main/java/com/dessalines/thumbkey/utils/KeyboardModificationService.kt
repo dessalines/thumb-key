@@ -255,7 +255,8 @@ fun modifyKeyC(
 
     return (keyC ?: KeyC(action = Noop)).copy {
         keyCSerializable.text?.let {
-            KeyC.action.set(CommitText(it))
+            val normalize = keyCSerializable.keyAction == KeyActionSerializable.NormalizeLastKey
+            KeyC.action.set(if (normalize) KeyAction.NormalizeLastKey(it) else CommitText(it))
             KeyC.display.set(TextDisplay(it))
             KeyC.capsModeDisplay.set(null)
         }
@@ -384,7 +385,7 @@ fun getCommonKeyCFromKeyAction(keyActionSerializable: KeyActionSerializable?): K
         KeyActionSerializable.HideKeyboard -> HIDE_KEYBOARD_KEYC
         KeyActionSerializable.StartComposeCombo -> COMPOSE_COMBO_KEYC
         KeyActionSerializable.Noop -> NOOP_KEYC
-        null -> null
+        KeyActionSerializable.NormalizeLastKey, null -> null
     }
 
 fun getYaml(): Yaml =
@@ -590,4 +591,5 @@ enum class KeyActionSerializable {
     DeleteWordAfterCursor,
     StartComposeCombo,
     Noop,
+    NormalizeLastKey,
 }
