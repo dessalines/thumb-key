@@ -1,3 +1,17 @@
+## What's Changed in 6.1.0
+
+- Make the emoji picker's search field smaller by @KraXen72 in [#2133](https://github.com/dessalines/thumb-key/pull/2133)
+- Show typed text on watches with the fullscreen editor by @amozeo in [#2103](https://github.com/dessalines/thumb-key/pull/2103)
+- Make NormalizeLastKey available in key-modification YAML configs by @mvanhorn in [#2119](https://github.com/dessalines/thumb-key/pull/2119)
+- fix: disable auto-shift on toki pona sitelen emoji layout by @mvanhorn in [#2132](https://github.com/dessalines/thumb-key/pull/2132)
+- Add english slovenčina hyper layout by @KraXen72 in [#2122](https://github.com/dessalines/thumb-key/pull/2122)
+
+## New Contributors
+
+- @amozeo made their first contribution in [#2103](https://github.com/dessalines/thumb-key/pull/2103)
+
+**Full Changelog**: https://github.com/dessalines/thumb-key/compare/6.0.0...6.1.0
+
 ## What's Changed in 6.0.0
 
 - Configure KeyboardKey to not get default system interaction sounds by @CyberGlitch in [#2117](https://github.com/dessalines/thumb-key/pull/2117)
