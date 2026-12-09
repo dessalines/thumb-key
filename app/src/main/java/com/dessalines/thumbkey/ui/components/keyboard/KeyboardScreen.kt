@@ -451,6 +451,7 @@ fun KeyboardScreen(
                                     hint = stringResource(R.string.emoji_search_hint),
                                     onClick = openEmojiSearch,
                                     text = emojiQuery,
+                                    compact = true,
                                 )
                                 if (emojiQuery.isEmpty()) {
                                     AndroidView(
@@ -671,6 +672,7 @@ fun KeyboardScreen(
                                     hint = stringResource(R.string.emoji_search_hint),
                                     onClick = openEmojiSearch,
                                     text = emojiQuery,
+                                    compact = true,
                                 )
                                 if (emojiQuery.isEmpty()) {
                                     AndroidView(

@@ -198,16 +198,18 @@ fun SearchEntryField(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     text: String = "",
+    compact: Boolean = false,
 ) {
     SearchField(
         text = text,
         hint = hint,
         modifier = modifier.clickable(onClick = onClick),
+        compact = compact,
     )
 }
 
-/** About how tall a [SearchEntryField] is, to leave room for it. */
-val SEARCH_ENTRY_FIELD_HEIGHT = 52.dp
+/** About how tall the emoji picker's compact [SearchEntryField] is, to leave room for it. */
+val SEARCH_ENTRY_FIELD_HEIGHT = 36.dp
 
 // Emoji search
 

@@ -637,13 +637,17 @@ fun SketchSearch(
     }
 }
 
-/** A search field's look, with a 🔎: the keyboard's keys, not a system keyboard, type in it. */
+/**
+ * A search field's look, with a 🔎: the keyboard's keys, not a system keyboard, type in it. A
+ * [compact] one is shorter, for where space is tight.
+ */
 @Composable
 internal fun SearchField(
     text: String,
     hint: String,
     modifier: Modifier = Modifier,
     selection: TextRange? = null,
+    compact: Boolean = false,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -651,10 +655,11 @@ internal fun SearchField(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp)
+                .padding(horizontal = 8.dp, vertical = if (compact) 4.dp else 6.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .heightIn(min = 40.dp)
+                .background(
+                    if (compact) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surfaceContainerHighest,
+                ).heightIn(min = if (compact) 28.dp else 40.dp)
                 .padding(horizontal = 12.dp),
     ) {
         Icon(
