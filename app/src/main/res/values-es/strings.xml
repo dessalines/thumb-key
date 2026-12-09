@@ -165,4 +165,14 @@
     <string name="ime_switch_mode_next">Cambiar al siguiente de la lista</string>
     <string name="sketch_search_hint">Búsqueda</string>
     <string name="sketch_key_position">tecla %1$d %2$s</string>
+    <string name="floating">Flotante</string>
+    <string name="search_back">Atrás</string>
+    <string name="emoji_search_hint">Buscar emoji</string>
+    <string name="emoji_search_no_matches">Sin coincidencias de emoji</string>
+    <string name="clipboard_search_hint">Buscar portapapeles</string>
+    <string name="keyboard_opacity">Opacidad del teclado: %1$s%%</string>
+    <string name="floating_drag_handle">Desliza para mover el teclado</string>
+    <string name="key_animation">Animación de teclas</string>
+    <string name="swipe_trail">Rastro de deslizamiento</string>
+    <string name="swipe_trail_summary">Muestra un rastro al deslizar el dedo por las teclas</string>
 </resources>
