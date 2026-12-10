@@ -160,7 +160,6 @@
     <string name="emoji_search_hint">Emoji suchen</string>
     <string name="key_animation_fade">Einblenden</string>
     <string name="swipe_trail_summary">Bewegung beim Wischen über die Tasten anzeigen</string>
-    <string name="magma"></string>
     <string name="floating">Frei schwebend</string>
     <string name="ime_switch_mode">Zwischen Eingabemethoden wechseln</string>
     <string name="ime_switch_mode_previous">Vorherige</string>
