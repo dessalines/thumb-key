@@ -165,26 +165,4 @@
     <string name="ime_switch_mode_previous">Preklopi na nazadnje uporabljeni način</string>
     <string name="ime_switch_mode_next">Preklopi na naslednji način iz seznama</string>
     <string name="magma">Magma</string>
-    <string name="app_name" translatable="false"></string>
-    <string name="key_animation_from_origin"></string>
-    <string name="top"></string>
-    <string name="neon" translatable="false"></string>
-    <string name="key_animation_fade"></string>
-    <string name="swipe_trail_summary"></string>
-    <string name="floating_drag_handle"></string>
-    <string name="emoji_search_no_matches"></string>
-    <string name="keyboard_opacity"></string>
-    <string name="floating_handle_position"></string>
-    <string name="emoji_search_hint"></string>
-    <string name="key_animation_slide_from_right"></string>
-    <string name="floating"></string>
-    <string name="bottom"></string>
-    <string name="key_animation_slide_from_left"></string>
-    <string name="clipboard_search_no_matches"></string>
-    <string name="clipboard_search_hint"></string>
-    <string name="key_animation_slide_from_top"></string>
-    <string name="key_animation_slide_from_bottom"></string>
-    <string name="key_animation"></string>
-    <string name="swipe_trail"></string>
-    <string name="search_back"></string>
 </resources>
