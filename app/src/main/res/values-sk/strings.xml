@@ -186,4 +186,5 @@
     <string name="clipboard_empty"></string>
     <string name="search_back"></string>
     <string name="ghost_keys_enable"></string>
+    <string name="app_name" translatable="false"></string>
 </resources>
