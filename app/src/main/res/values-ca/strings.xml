@@ -186,4 +186,5 @@
     <string name="done"></string>
     <string name="ghost_keys_enable"></string>
     <string name="reset_to_defaults_msg"></string>
+    <string name="app_name" translatable="false"></string>
 </resources>
