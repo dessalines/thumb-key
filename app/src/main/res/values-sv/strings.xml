@@ -185,4 +185,6 @@
     <string name="emoji_search_no_matches">Ingen emojimatchning</string>
     <string name="clipboard_search_hint">Sök i urklipp</string>
     <string name="clipboard_search_no_matches">Inga urklipp matchar</string>
+    <string name="neon" translatable="false"></string>
+    <string name="app_name" translatable="false"></string>
 </resources>
