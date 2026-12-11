@@ -185,6 +185,4 @@
     <string name="top">Oben</string>
     <string name="ime_switch_mode_picker">Eingabemethodenauswahl anzeigen</string>
     <string name="magma">Magma</string>
-    <string name="neon" translatable="false"></string>
-    <string name="app_name" translatable="false"></string>
 </resources>
