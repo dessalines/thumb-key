@@ -175,4 +175,16 @@
     <string name="key_animation">Animación de teclas</string>
     <string name="swipe_trail">Rastro de deslizamiento</string>
     <string name="swipe_trail_summary">Muestra un rastro al deslizar el dedo por las teclas</string>
+    <string name="key_animation_from_origin"></string>
+    <string name="top"></string>
+    <string name="neon" translatable="false"></string>
+    <string name="key_animation_fade"></string>
+    <string name="floating_handle_position"></string>
+    <string name="key_animation_slide_from_right"></string>
+    <string name="bottom"></string>
+    <string name="key_animation_slide_from_left"></string>
+    <string name="clipboard_search_no_matches"></string>
+    <string name="key_animation_slide_from_top"></string>
+    <string name="app_name" translatable="false"></string>
+    <string name="key_animation_slide_from_bottom"></string>
 </resources>
