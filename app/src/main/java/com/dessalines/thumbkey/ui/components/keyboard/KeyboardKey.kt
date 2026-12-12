@@ -1154,7 +1154,7 @@ private fun KeyPressFeedbackOverlay(
                 fontWeight = FontWeight.Bold,
                 fontSize = spSize,
                 lineHeight = spSize,
-                color = MaterialTheme.colorScheme.tertiary,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
             )
         }
     }
