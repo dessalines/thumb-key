@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.util.Log
 import android.view.HapticFeedbackConstants
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnection.CURSOR_UPDATE_MONITOR
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -375,7 +376,9 @@ fun KeyboardScreen(
                 }
             val keyboardHeight = Dp((effectiveKeyHeight * controllerKeys.size) - (keyPadding * 2))
 
-            ctx.currentInputConnection.requestCursorUpdates(0)
+            // Null while no text field is bound, which a recomposition can hit
+            val ic: InputConnection? = ctx.currentInputConnection
+            ic?.requestCursorUpdates(0)
 
             // The emoji picker's search query, which filters it after Enter in the search
             val emojiQuery = search.queryOf(KeyboardSearchTarget.EMOJI)
@@ -1088,7 +1091,9 @@ fun KeyboardScreen(
             // non-compose textfields.
             // This also requires jetpack compose >= 1.6
             // See https://github.com/dessalines/thumb-key/issues/242
-            if (ctx.currentInputConnection.requestCursorUpdates(CURSOR_UPDATE_MONITOR)) {
+            // Null while no text field is bound, which a recomposition can hit
+            val ic: InputConnection? = ctx.currentInputConnection
+            if (ic?.requestCursorUpdates(CURSOR_UPDATE_MONITOR) == true) {
                 Log.d(TAG, "request for cursor updates succeeded, cursor updates will be provided")
             } else {
                 Log.d(TAG, "request for cursor updates failed, cursor updates will not be provided")
