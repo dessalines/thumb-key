@@ -1,3 +1,15 @@
+## What's Changed in 6.1.1
+
+- fix: don't crash when requesting cursor updates without an input connection by @amozeo in [#2143](https://github.com/dessalines/thumb-key/pull/2143)
+- Update animation text color to match color guidelines. by @CyberGlitch in [#2142](https://github.com/dessalines/thumb-key/pull/2142)
+- Fix #2075: declare package visibility for input methods by @Sasuchisama in [#2135](https://github.com/dessalines/thumb-key/pull/2135)
+
+## New Contributors
+
+- @Sasuchisama made their first contribution in [#2135](https://github.com/dessalines/thumb-key/pull/2135)
+
+**Full Changelog**: https://github.com/dessalines/thumb-key/compare/6.1.0...6.1.1
+
 ## What's Changed in 6.1.0
 
 - Make the emoji picker's search field smaller by @KraXen72 in [#2133](https://github.com/dessalines/thumb-key/pull/2133)
