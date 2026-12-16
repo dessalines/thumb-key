@@ -1,0 +1,70 @@
+# Builds a debug APK of this fork on each push to the fork's working branch,
+# and posts it with the build log as the "fork-build" pre-release.
+name: Build fork APK
+
+on:
+  push:
+    branches:
+      - claude/project-thread-9ucw3r
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Keeps the same debug signing key between builds, so a new APK installs over the last one
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: thumbkey-fork-debug-keystore-v1
+
+      - name: Build debug APK
+        id: build
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --stacktrace 2>&1 | tee build-log.txt
+
+      - name: Check Kotlin formatting
+        if: always()
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ./gradlew lintKotlin 2>&1 | tee lint-log.txt
+
+      - name: Post the build
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="build-log.txt"
+          [ -f lint-log.txt ] && files="$files lint-log.txt"
+          apk=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
+          if [ -n "$apk" ]; then
+            cp "$apk" thumbkey-fork-debug.apk
+            files="$files thumbkey-fork-debug.apk"
+            result="succeeded"
+          else
+            result="failed"
+          fi
+          gh release delete fork-build --yes --cleanup-tag || true
+          gh release create fork-build $files \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Fork build ($result)" \
+            --notes "Debug build of ${GITHUB_SHA::7}: $result."
