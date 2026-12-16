@@ -40,6 +40,7 @@ import com.dessalines.thumbkey.db.DEFAULT_POSITION
 import com.dessalines.thumbkey.db.DEFAULT_SHOW_ON_SCREEN_KEYBOARD
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_IME_MODE
 import com.dessalines.thumbkey.db.DEFAULT_USE_PRIVATE_CLIPBOARD
+import com.dessalines.thumbkey.prediction.PredictionController
 import com.dessalines.thumbkey.ui.components.keyboard.KeyboardSearchState
 import com.dessalines.thumbkey.ui.components.keyboard.SketchState
 import com.dessalines.thumbkey.utils.ImeSwitchMode
@@ -99,6 +100,15 @@ class IMEService :
 
     /** The app's text field, even while the keys type into the keyboard's own field. */
     val appInputConnection: InputConnection get() = super.getCurrentInputConnection()
+
+    /** The app's text field, or null while none is bound. */
+    fun appConnectionOrNull(): InputConnection? = super.getCurrentInputConnection()
+
+    /** Whether the keys type into the keyboard's own field, like a search, instead of the app's. */
+    val isInputRedirected: Boolean get() = inputRedirect != null
+
+    // Suggestions and autocorrect
+    val predictions by lazy { PredictionController(this) }
 
     // The emoji, clipboard and sketch mode searches' queries, kept while the keyboard is closed
     // and opened again
@@ -441,6 +451,19 @@ class IMEService :
         // The framework only checks for fullscreen mode when the keyboard opens, not when it moves
         // to another text field
         if (watch) updateFullscreenMode()
+        predictions.onStartInputView(editorInfo)
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        predictions.onSelectionChanged(newSelStart, newSelEnd)
     }
 
     // Disable the fullscreen text editor if set by the user. On a watch the typed text is shown
@@ -486,6 +509,7 @@ class IMEService :
         setInputRedirect(null)
         searchState.target = null
         setBackLeavesSearch(false)
+        predictions.onFinishInputView()
     }
 
     private var ignoreCursorMove: Boolean = false

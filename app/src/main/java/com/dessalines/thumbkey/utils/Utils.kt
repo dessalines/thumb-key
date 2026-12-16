@@ -359,6 +359,8 @@ fun performKeyAction(
         is KeyAction.CommitText -> {
             val text = action.text
             ime.ignoreNextCursorMove()
+            // A space or punctuation mark may correct the word before it first
+            ime.predictions.beforeCommit(text)
 
             keyboardSettings.textProcessor?.handleCommitText(ime, text)
                 ?: ime.currentInputConnection.commitText(
@@ -388,9 +390,12 @@ fun performKeyAction(
         // Some apps are having problems with delete key events, and issues need to be opened up
         // on their repos.
         is KeyAction.DeleteKeyAction -> {
-            val ev = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)
-            keyboardSettings.textProcessor?.handleKeyEvent(ime, ev)
-                ?: sendDownUpKeyEvent(ime.currentInputConnection, ev)
+            // Right after an autocorrect, backspace puts back the word as typed
+            if (!ime.predictions.undoCorrection()) {
+                val ev = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)
+                keyboardSettings.textProcessor?.handleKeyEvent(ime, ev)
+                    ?: sendDownUpKeyEvent(ime.currentInputConnection, ev)
+            }
         }
 
         is KeyAction.DeleteCharacterAfterCursor -> {
@@ -405,6 +410,8 @@ fun performKeyAction(
         // Falls back to sendKeyEvent for TYPE_NULL editors (Termux, terminals).
         // See: https://github.com/dessalines/thumb-key/issues/1065
         is KeyAction.DeleteViaTextManipulation -> {
+            // Right after an autocorrect, backspace puts back the word as typed
+            if (ime.predictions.undoCorrection()) return
             val ic = ime.currentInputConnection
             val editorInfo = ime.currentInputEditorInfo
             val inputType = editorInfo?.inputType ?: 0

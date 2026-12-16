@@ -1,0 +1,17 @@
+Data used by this fork's suggestions and autocorrect
+
+words_en_au.txt
+  Word frequencies from wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq),
+  whose data is licensed CC BY-SA 4.0. The list here is a derived, filtered version
+  (top 50,000 words, Australian spellings) and is shared under the same licence,
+  CC BY-SA 4.0. CC BY-SA 4.0 is one-way compatible with GPL-3.0.
+  Spellings were checked against SCOWL / hunspell en_AU and en_US
+  (http://wordlist.aspell.net/), which permits use with attribution.
+
+us_to_au.txt, auto_replace.txt
+  Built from the same word list and SCOWL checks; same licences as above.
+
+nextword.bin
+  A small next-word model trained for this fork on public-domain books from
+  Project Gutenberg (https://www.gutenberg.org/). The model's weights are released
+  under GPL-3.0 with the rest of this app.

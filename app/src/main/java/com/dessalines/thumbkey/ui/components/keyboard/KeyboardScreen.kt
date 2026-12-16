@@ -1135,6 +1135,27 @@ fun KeyboardScreen(
                     Column(
                         modifier = modifierPositionPadding.captureSwipeTrail(swipeTrailState, effectiveSwipeTrailEnabled),
                     ) {
+                        // Word suggestions, while typing in the app's text field
+                        if (ctx.predictions.barVisible && search.target == null) {
+                            SuggestionBar(
+                                suggestions = ctx.predictions.suggestions,
+                                width = (effectiveKeyWidth * keyboard.arr.maxOf { row -> row.sumOf { it.widthMultiplier } }).dp,
+                                height = (effectiveKeyHeight * 0.55f).coerceIn(32f, 48f).dp,
+                                onPick = { suggestion ->
+                                    ctx.predictions.pick(suggestion)
+                                    // The next word may start a sentence
+                                    if (!capsLock && (mode == KeyboardMode.MAIN || mode == KeyboardMode.SHIFTED)) {
+                                        mode =
+                                            getKeyboardMode(
+                                                ime = ctx,
+                                                autoCapitalize = autoCapitalize && keyboardDefinition.settings.autoShift,
+                                            )
+                                    }
+                                },
+                                onForget = { ctx.predictions.forget(it) },
+                                canForget = { ctx.predictions.canForget(it) },
+                            )
+                        }
                         keyboard.arr.forEachIndexed { i, row ->
                             Row {
                                 row.forEachIndexed { j, key ->
