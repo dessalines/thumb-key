@@ -162,4 +162,27 @@
     <string name="ime_switch_mode_picker">Afficher le sélectionneur de méthode d’entrée</string>
     <string name="ime_switch_mode_previous">Basculer vers le dernier utilisé</string>
     <string name="ime_switch_mode_next">Basculer vers le premier de la liste</string>
+    <string name="sketch_hint">Dessinez un caractère. Appuyez ou glissez sur une touche ci-dessous pour la saisir. Maintenez, ou glissez puis revenez, pour les caractères similaires.</string>
+    <string name="handwriting_recognition_summary">Le mode croquis reconnaît les caractères avec glyphsketch, directement sur l\'appareil.</string>
+    <string name="magma">Magma</string>
+    <string name="floating">Flottant</string>
+    <string name="keyboard_opacity">Opacité du clavier : %1$s%%</string>
+    <string name="floating_handle_position">Position de la poignée flottante</string>
+    <string name="bottom">Bas</string>
+    <string name="top">Haut</string>
+    <string name="floating_drag_handle">Faites glisser pour déplacer le clavier</string>
+    <string name="key_animation">Animation des touches</string>
+    <string name="key_animation_slide_from_top">Glisser depuis le haut</string>
+    <string name="key_animation_slide_from_bottom">Glisser depuis le bas</string>
+    <string name="key_animation_slide_from_left">Glisser depuis la gauche</string>
+    <string name="key_animation_slide_from_right">Glisser depuis la droite</string>
+    <string name="key_animation_fade">Fondu</string>
+    <string name="key_animation_from_origin">Depuis la position de la touche</string>
+    <string name="swipe_trail">Traînée de glissement</string>
+    <string name="swipe_trail_summary">Afficher une traînée lors du glissement sur les touches</string>
+    <string name="search_back">Retour</string>
+    <string name="emoji_search_hint">Rechercher un emoji</string>
+    <string name="emoji_search_no_matches">Aucun emoji correspondant</string>
+    <string name="clipboard_search_hint">Rechercher dans le presse-papiers</string>
+    <string name="clipboard_search_no_matches">Aucun élément correspondant</string>
 </resources>
