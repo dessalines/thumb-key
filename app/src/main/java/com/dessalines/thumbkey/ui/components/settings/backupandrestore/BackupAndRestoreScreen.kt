@@ -72,6 +72,8 @@ import com.dessalines.thumbkey.db.DEFAULT_NON_SQUARE_KEYS
 import com.dessalines.thumbkey.db.DEFAULT_POSITION
 import com.dessalines.thumbkey.db.DEFAULT_POSITION_PADDING
 import com.dessalines.thumbkey.db.DEFAULT_PUSHUP_SIZE
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_ENABLED
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS
 import com.dessalines.thumbkey.db.DEFAULT_SHOW_ON_SCREEN_KEYBOARD
 import com.dessalines.thumbkey.db.DEFAULT_SHOW_TOAST_ON_LAYOUT_SWITCH
 import com.dessalines.thumbkey.db.DEFAULT_SLIDE_BACKSPACE_DEADZONE_ENABLED
@@ -322,6 +324,8 @@ private fun resetAppSettingsToDefault(appSettingsViewModel: AppSettingsViewModel
             clipboardMaxSize = DEFAULT_CLIPBOARD_MAX_SIZE,
             usePrivateClipboard = DEFAULT_USE_PRIVATE_CLIPBOARD,
             showOnScreenKeyboard = DEFAULT_SHOW_ON_SCREEN_KEYBOARD,
+            relatedSymbolsEnabled = DEFAULT_RELATED_SYMBOLS_ENABLED,
+            relatedSymbolsHoldDelayMs = DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS,
             slideHoldEnabled = DEFAULT_SLIDE_HOLD_ENABLED,
             switchImeMode = DEFAULT_SWITCH_IME_MODE,
             keyboardOpacity = DEFAULT_KEYBOARD_OPACITY,

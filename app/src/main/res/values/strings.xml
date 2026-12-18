@@ -102,6 +102,8 @@
     <string name="circular_drag_enable">Circular drag</string>
     <string name="ghost_keys_enable">Ghost keys</string>
     <string name="ghost_keys_description">Access hidden symbol keys without switching to numeric view</string>
+    <string name="related_symbols_enable">Hold for related symbols</string>
+    <string name="related_symbols_hold_delay">Related symbols hold delay: %1$s ms</string>
     <string name="slide_hold_enable">Slide-hold cursor movement</string>
     <string name="slide_hold_description">Slide and hold to repeat cursor movement, slide-return-hold for word movement. Backspace: slide-hold to repeat delete, slide-return-hold for word delete.</string>
     <string name="backup_database">Backup database</string>

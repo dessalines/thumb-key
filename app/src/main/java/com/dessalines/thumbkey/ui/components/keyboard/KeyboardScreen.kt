@@ -73,6 +73,8 @@ import com.dessalines.thumbkey.db.DEFAULT_NON_SQUARE_KEYS
 import com.dessalines.thumbkey.db.DEFAULT_POSITION
 import com.dessalines.thumbkey.db.DEFAULT_POSITION_PADDING
 import com.dessalines.thumbkey.db.DEFAULT_PUSHUP_SIZE
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_ENABLED
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS
 import com.dessalines.thumbkey.db.DEFAULT_SLIDE_BACKSPACE_DEADZONE_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_SLIDE_CURSOR_MOVEMENT_MODE
 import com.dessalines.thumbkey.db.DEFAULT_SLIDE_ENABLED
@@ -318,6 +320,8 @@ fun KeyboardScreen(
     val counterclockwiseDragAction =
         CircularDragAction.entries[settings?.counterclockwiseDragAction ?: DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION]
     val ghostKeysEnabled = (settings?.ghostKeysEnabled ?: DEFAULT_GHOST_KEYS_ENABLED).toBool()
+    val relatedSymbolsEnabled = (settings?.relatedSymbolsEnabled ?: DEFAULT_RELATED_SYMBOLS_ENABLED).toBool()
+    val relatedSymbolsHoldDelayMs = settings?.relatedSymbolsHoldDelayMs ?: DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS
     val slideHoldEnabled = (settings?.slideHoldEnabled ?: DEFAULT_SLIDE_HOLD_ENABLED).toBool()
 
     val keyboardOpacity = (settings?.keyboardOpacity ?: DEFAULT_KEYBOARD_OPACITY).coerceIn(MIN_KEYBOARD_OPACITY, MAX_KEYBOARD_OPACITY)
@@ -1318,6 +1322,9 @@ fun KeyboardScreen(
                                             circularDragEnabled = circularDragEnabled,
                                             clockwiseDragAction = clockwiseDragAction,
                                             counterclockwiseDragAction = counterclockwiseDragAction,
+                                            keyboardMode = mode,
+                                            relatedSymbolsEnabled = relatedSymbolsEnabled,
+                                            relatedSymbolsHoldDelayMs = relatedSymbolsHoldDelayMs,
                                             slideHoldEnabled = slideHoldEnabled,
                                         )
                                     }
