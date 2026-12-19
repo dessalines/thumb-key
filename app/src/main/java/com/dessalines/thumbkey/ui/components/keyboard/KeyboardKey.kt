@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.dessalines.thumbkey.IMEService
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS
 import com.dessalines.thumbkey.utils.CircularDirection
 import com.dessalines.thumbkey.utils.CircularDragAction
 import com.dessalines.thumbkey.utils.FontSizeVariant
@@ -60,6 +61,7 @@ import com.dessalines.thumbkey.utils.KeyC
 import com.dessalines.thumbkey.utils.KeyDisplay
 import com.dessalines.thumbkey.utils.KeyItemC
 import com.dessalines.thumbkey.utils.KeyboardDefinitionSettings
+import com.dessalines.thumbkey.utils.KeyboardMode
 import com.dessalines.thumbkey.utils.KeyboardPosition
 import com.dessalines.thumbkey.utils.ReleasedKeyFeedback
 import com.dessalines.thumbkey.utils.Selection
@@ -72,6 +74,7 @@ import com.dessalines.thumbkey.utils.circularDirection
 import com.dessalines.thumbkey.utils.colorVariantToColor
 import com.dessalines.thumbkey.utils.deleteWordBeforeCursor
 import com.dessalines.thumbkey.utils.doneKeyAction
+import com.dessalines.thumbkey.utils.findRelatedSymbols
 import com.dessalines.thumbkey.utils.fontSizeVariantToFontSize
 import com.dessalines.thumbkey.utils.isPasswordField
 import com.dessalines.thumbkey.utils.nextWordAfterCursor
@@ -83,6 +86,8 @@ import com.dessalines.thumbkey.utils.slideCursorDistance
 import com.dessalines.thumbkey.utils.startSelection
 import com.dessalines.thumbkey.utils.swipeDirection
 import com.dessalines.thumbkey.utils.toPx
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -155,6 +160,9 @@ fun KeyboardKey(
     clockwiseDragAction: CircularDragAction,
     counterclockwiseDragAction: CircularDragAction,
     slideHoldEnabled: Boolean,
+    keyboardMode: KeyboardMode? = null,
+    relatedSymbolsEnabled: Boolean = false,
+    relatedSymbolsHoldDelayMs: Int = DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS,
     onSketchAction: (action: KeyAction.Sketch) -> Unit = {},
 ) {
     SoundEffectOnInteraction(enabled = false) {
@@ -165,7 +173,7 @@ fun KeyboardKey(
                 slideSensitivity + slideEnabled + slideCursorMovementMode + slideSpacebarDeadzoneEnabled +
                 slideBackspaceDeadzoneEnabled + dragReturnEnabled + circularDragEnabled +
                 clockwiseDragAction.ordinal + counterclockwiseDragAction.ordinal +
-                slideHoldEnabled
+                slideHoldEnabled + keyboardMode + relatedSymbolsEnabled + relatedSymbolsHoldDelayMs
 
         val ctx = LocalContext.current
         val ime = ctx as IMEService
@@ -227,15 +235,58 @@ fun KeyboardKey(
                 HapticFeedbackConstants.KEYBOARD_TAP
             }
 
-        LaunchedEffect(key1 = isPressed) {
+        fun tapFeedback() {
+            if (vibrateOnTap) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            if (soundOnTap) audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
+        }
+
+        fun performTapAction(action: KeyAction) {
+            performKeyAction(
+                action = action,
+                ime = ime,
+                autoCapitalize = autoCapitalize,
+                keyboardSettings = keyboardSettings,
+                onToggleShiftMode = onToggleShiftMode,
+                onToggleCtrlMode = onToggleCtrlMode,
+                onToggleAltMode = onToggleAltMode,
+                onToggleNumericMode = onToggleNumericMode,
+                onToggleEmojiMode = onToggleEmojiMode,
+                onToggleClipboardMode = onToggleClipboardMode,
+                onToggleSketchMode = onToggleSketchMode,
+                onToggleCapsLock = onToggleCapsLock,
+                onToggleHideLetters = onToggleHideLetters,
+                onAutoCapitalize = onAutoCapitalize,
+                onSwitchLanguage = onSwitchLanguage,
+                onChangePosition = onChangePosition,
+                onKeyEvent = onKeyEvent,
+                onSketchAction = onSketchAction,
+            )
+            doneKeyAction(action, isDragged, releasedFeedback)
+        }
+
+        val onLongPress: () -> Unit = {
+            key.longPress?.let {
+                performTapAction(it)
+                tapFeedback()
+            }
+        }
+        val centerSymbols = if (relatedSymbolsEnabled && key.longPress == null) findRelatedSymbols(key.center.action) else null
+        var popupSymbols by remember(key, keyboardMode, relatedSymbolsEnabled) { mutableStateOf<List<String>?>(null) }
+        var relatedSymbolsTriggered by remember(key) { mutableStateOf(false) }
+
+        fun showRelatedSymbols(symbols: List<String>) {
+            relatedSymbolsTriggered = true
+            popupSymbols = symbols
+            if (vibrateOnTap) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
+
+        LaunchedEffect(isPressed, relatedSymbolsEnabled, relatedSymbolsHoldDelayMs, key, keyboardMode) {
             if (isPressed) {
-                if (vibrateOnTap) {
-                    // This is a workaround for only having LongPress
-                    // https://stackoverflow.com/questions/68333741/how-to-perform-a-haptic-feedback-in-jetpack-compose
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                }
-                if (soundOnTap) {
-                    audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
+                relatedSymbolsTriggered = false
+                tapFeedback()
+                if (centerSymbols != null) {
+                    delay(relatedSymbolsHoldDelayMs.toLong())
+                    if (isPressed && !isDragged.value) showRelatedSymbols(centerSymbols)
                 }
             }
         }
@@ -386,6 +437,59 @@ fun KeyboardKey(
             }
         }
 
+        fun resolveDragAction(): Pair<KeyAction, SwipeDirection?> {
+            val finalOffset = positions.last()
+            val returnThreshold = minSwipeLength * DRAG_RETURN_THRESHOLD_FACTOR
+            val swipeType = if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY
+            val center = key.center.action to null
+
+            // A change of direction also counts as a return, even outside the threshold.
+            val finalDirection = swipeDirection(finalOffset.x, finalOffset.y, minSwipeLength, key.swipeType)
+            val maxDirection = swipeDirection(maxOffset.x, maxOffset.y, minSwipeLength, key.swipeType)
+            val returned = finalOffset.getDistance() <= returnThreshold || finalDirection == null || finalDirection != maxDirection
+            if (maxOffset.getDistance() < minSwipeLength || !returned) {
+                val dir = swipeDirection(offsetX, offsetY, minSwipeLength, swipeType)
+                val action = key.getSwipe(dir)?.action ?: ghostKey?.getSwipe(dir)?.action ?: return center
+                return action to dir
+            }
+
+            if (circularDragEnabled) {
+                val circularAction =
+                    when (circularDirection(positions, returnThreshold, minSwipeLength)) {
+                        CircularDirection.Clockwise -> clockwiseDragAction
+                        CircularDirection.Counterclockwise -> counterclockwiseDragAction
+                        null -> null
+                    }
+                val target =
+                    when (circularAction) {
+                        CircularDragAction.OppositeCase -> oppositeCaseKey
+                        CircularDragAction.Numeric -> numericKey
+                        null -> null
+                    }
+                if (target != null) return target.center.action to null
+            }
+
+            if (!dragReturnEnabled) return center
+            val dir = swipeDirection(maxOffset.x, maxOffset.y, minSwipeLength, swipeType)
+            val action =
+                key.getSwipe(dir)?.swipeReturnAction
+                    ?: oppositeCaseKey?.getSwipe(dir)?.action
+                    ?: ghostKey?.getSwipe(dir)?.swipeReturnAction
+                    ?: return center
+            return action to dir
+        }
+
+        fun resetDrag() {
+            isDragged.value = false
+            relatedSymbolsTriggered = false
+            hasSlideMoveCursorTriggered = false
+            offsetX = 0f
+            offsetY = 0f
+            maxOffset = Offset.Zero
+            positions = emptyList()
+            selection = Selection()
+        }
+
         val keyboardKeyModifier =
             Modifier
                 .height(keyHeight.dp)
@@ -396,6 +500,10 @@ fun KeyboardKey(
                     indication = null,
                     hapticFeedbackEnabled = false, // We manually trigger haptics instead
                     onClick = {
+                        if (relatedSymbolsTriggered) {
+                            relatedSymbolsTriggered = false
+                            return@combinedClickable
+                        }
                         // Set the last key info, and the tap count
                         val cAction = key.center.action
                         lastAction.value?.let { (lastAction, time) ->
@@ -409,68 +517,46 @@ fun KeyboardKey(
 
                         // Set the correct action
                         val action = tapActions[tapCount % tapActions.size]
-                        performKeyAction(
-                            action = action,
-                            ime = ime,
-                            autoCapitalize = autoCapitalize,
-                            keyboardSettings = keyboardSettings,
-                            onToggleShiftMode = onToggleShiftMode,
-                            onToggleCtrlMode = onToggleCtrlMode,
-                            onToggleAltMode = onToggleAltMode,
-                            onToggleNumericMode = onToggleNumericMode,
-                            onToggleEmojiMode = onToggleEmojiMode,
-                            onToggleClipboardMode = onToggleClipboardMode,
-                            onToggleSketchMode = onToggleSketchMode,
-                            onToggleCapsLock = onToggleCapsLock,
-                            onToggleHideLetters = onToggleHideLetters,
-                            onAutoCapitalize = onAutoCapitalize,
-                            onSwitchLanguage = onSwitchLanguage,
-                            onChangePosition = onChangePosition,
-                            onKeyEvent = onKeyEvent,
-                            onSketchAction = onSketchAction,
-                        )
-                        doneKeyAction(action, isDragged, releasedFeedback)
+                        performTapAction(action)
                     },
-                    onLongClick = {
-                        key.longPress?.let { action ->
-                            performKeyAction(
-                                action = action,
-                                ime = ime,
-                                autoCapitalize = autoCapitalize,
-                                keyboardSettings = keyboardSettings,
-                                onToggleShiftMode = onToggleShiftMode,
-                                onToggleCtrlMode = onToggleCtrlMode,
-                                onToggleAltMode = onToggleAltMode,
-                                onToggleNumericMode = onToggleNumericMode,
-                                onToggleEmojiMode = onToggleEmojiMode,
-                                onToggleClipboardMode = onToggleClipboardMode,
-                                onToggleSketchMode = onToggleSketchMode,
-                                onToggleCapsLock = onToggleCapsLock,
-                                onToggleHideLetters = onToggleHideLetters,
-                                onAutoCapitalize = onAutoCapitalize,
-                                onSwitchLanguage = onSwitchLanguage,
-                                onChangePosition = onChangePosition,
-                                onKeyEvent = onKeyEvent,
-                                onSketchAction = onSketchAction,
-                            )
-                            doneKeyAction(action, isDragged, releasedFeedback)
-                            if (vibrateOnTap) {
-                                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
-                            }
-                            if (soundOnTap) {
-                                audioManager.playSoundEffect(AudioManager.FX_KEY_CLICK, .1f)
-                            }
-                        }
-                    },
+                    onLongClick = if (centerSymbols == null) onLongPress else null,
                 )
                 // The key1 is necessary, otherwise new swipes wont work
                 .pointerInput(key1 = id) {
+                    val dragScope = CoroutineScope(currentCoroutineContext())
+                    var holdAnchorOffset: Offset? = null
+                    var relatedSymbolsHoldJob: Job? = null
+                    var holdAction: KeyAction? = null
+                    val holdSlop = 12.dp.toPx()
+
+                    fun trackHold(offset: Offset) {
+                        if (slideHoldDirection != null || hasSlideMoveCursorTriggered || selection.active) {
+                            relatedSymbolsHoldJob?.cancel()
+                            holdAnchorOffset = null
+                            return
+                        }
+                        val action = resolveDragAction().first
+                        val anchor = holdAnchorOffset
+                        if (anchor != null && action == holdAction && (offset - anchor).getDistance() <= holdSlop) return
+                        holdAction = action
+                        holdAnchorOffset = offset
+                        relatedSymbolsHoldJob?.cancel()
+                        if (action == key.center.action && key.longPress != null) return
+                        val symbols = findRelatedSymbols(action) ?: return
+                        relatedSymbolsHoldJob =
+                            dragScope.launch {
+                                delay(relatedSymbolsHoldDelayMs.toLong())
+                                if (isDragged.value) showRelatedSymbols(symbols)
+                            }
+                    }
+
                     detectDragGestures(
                         onDragStart = {
                             isDragged.value = true
                         },
                         onDrag = { change, dragAmount ->
                             change.consume()
+                            if (relatedSymbolsTriggered) return@detectDragGestures
                             val (x, y) = dragAmount
                             offsetX += x
                             offsetY += y
@@ -672,8 +758,22 @@ fun KeyboardKey(
                                     }
                                 }
                             }
+                            if (relatedSymbolsEnabled) trackHold(offset)
+                        },
+                        onDragCancel = {
+                            relatedSymbolsHoldJob?.cancel()
+                            holdAnchorOffset = null
+                            resetSlideHoldVariables()
+                            resetDrag()
                         },
                         onDragEnd = {
+                            relatedSymbolsHoldJob?.cancel()
+                            holdAnchorOffset = null
+                            if (relatedSymbolsTriggered) {
+                                resetSlideHoldVariables()
+                                resetDrag()
+                                return@detectDragGestures
+                            }
                             lateinit var action: KeyAction
 
                             val slideHoldTicks = resetSlideHoldVariables()
@@ -691,106 +791,7 @@ fun KeyboardKey(
                             ) {
                                 hasSlideMoveCursorTriggered = false
 
-                                // offset where we recognize if the swipe is back to the initial key
-                                // this offset needs to take the minSwipeLength into consideration. Otherwise
-                                // just a little (1px) swipe back would trigger the DragReturn action
-                                val finalOffsetThreshold =
-                                    minSwipeLength * DRAG_RETURN_THRESHOLD_FACTOR
-
-                                // offset needed, at which the swipe qualifies for DragReturn or Circular
-                                // depending on minSwipeLength setting to have consistent swipe lengths or circle sizes
-                                val maxOffsetThreshold = minSwipeLength
-
-                                val finalOffset = positions.last()
-                                // we also consider the final offset small enough if it's kinda big, but
-                                // in a different direction than the max offset. This ensures better
-                                // swipe-and-return recognition
-                                val finalOffsetSmallEnough =
-                                    finalOffset.getDistance() <= finalOffsetThreshold ||
-                                        (
-                                            swipeDirection(
-                                                finalOffset.x,
-                                                finalOffset.y,
-                                                minSwipeLength,
-                                                key.swipeType,
-                                            )?.equals(
-                                                swipeDirection(
-                                                    maxOffset.x,
-                                                    maxOffset.y,
-                                                    minSwipeLength,
-                                                    key.swipeType,
-                                                ),
-                                            ) != true
-                                        )
-
-                                val maxOffsetDistance = maxOffset.getDistance().toDouble()
-                                val maxOffsetBigEnough = maxOffsetDistance >= maxOffsetThreshold
-                                val (resolvedAction, originDirection) =
-                                    (
-                                        if (maxOffsetBigEnough && finalOffsetSmallEnough) {
-                                            (
-                                                if (circularDragEnabled) {
-                                                    val circularDragActions =
-                                                        mapOf(
-                                                            CircularDragAction.OppositeCase to oppositeCaseKey?.center?.action,
-                                                            CircularDragAction.Numeric to numericKey?.center?.action,
-                                                        )
-                                                    circularDirection(
-                                                        positions,
-                                                        finalOffsetThreshold,
-                                                        minSwipeLength,
-                                                    )?.let {
-                                                        when (it) {
-                                                            CircularDirection.Clockwise -> {
-                                                                circularDragActions[clockwiseDragAction]
-                                                            }
-
-                                                            CircularDirection.Counterclockwise -> {
-                                                                circularDragActions[counterclockwiseDragAction]
-                                                            }
-                                                        }
-                                                    }?.let { it to null }
-                                                } else {
-                                                    null
-                                                }
-                                            ) ?: (
-                                                if (dragReturnEnabled) {
-                                                    val swipeDir =
-                                                        swipeDirection(
-                                                            maxOffset.x,
-                                                            maxOffset.y,
-                                                            minSwipeLength,
-                                                            if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
-                                                        )
-                                                    (
-                                                        key.getSwipe(swipeDir)?.swipeReturnAction
-                                                            ?: oppositeCaseKey
-                                                                ?.getSwipe(
-                                                                    swipeDir,
-                                                                )?.action
-                                                            ?: ghostKey
-                                                                ?.getSwipe(
-                                                                    swipeDir,
-                                                                )?.swipeReturnAction
-                                                    )?.let { it to swipeDir }
-                                                } else {
-                                                    null
-                                                }
-                                            )
-                                        } else {
-                                            val swipeDir =
-                                                swipeDirection(
-                                                    offsetX,
-                                                    offsetY,
-                                                    minSwipeLength,
-                                                    if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
-                                                )
-                                            (
-                                                key.getSwipe(swipeDir)?.action
-                                                    ?: ghostKey?.getSwipe(swipeDir)?.action
-                                            )?.let { it to swipeDir }
-                                        }
-                                    ) ?: (key.center.action to null)
+                                val (resolvedAction, originDirection) = resolveDragAction()
                                 action = resolvedAction
 
                                 performKeyAction(
@@ -875,14 +876,7 @@ fun KeyboardKey(
                             tapCount = 0
                             lastAction.value = Pair(action, TimeSource.Monotonic.markNow())
 
-                            // Reset the drags
-                            offsetX = 0f
-                            offsetY = 0f
-                            maxOffset = Offset(0f, 0f)
-                            positions = listOf()
-
-                            // Reset selection
-                            selection = Selection()
+                            resetDrag()
                         },
                     )
                 }.padding(keyPadding.dp)
@@ -1038,6 +1032,22 @@ fun KeyboardKey(
                 key.getSwipe(SwipeDirection.BOTTOM_RIGHT)?.let {
                     KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
                 }
+            }
+
+            popupSymbols?.let { symbols ->
+                RelatedSymbolsPopup(
+                    symbols = symbols,
+                    keyRadius = keyRadius,
+                    keyBorderWidth = keyBorderWidth,
+                    onDismiss = { popupSymbols = null },
+                    onSelectSymbol = { symbol ->
+                        val action = KeyAction.CommitText(symbol)
+                        tapCount = 0
+                        lastAction.value = Pair(action, TimeSource.Monotonic.markNow())
+                        tapFeedback()
+                        performTapAction(action)
+                    },
+                )
             }
 
             if (!isPasswordField) {
