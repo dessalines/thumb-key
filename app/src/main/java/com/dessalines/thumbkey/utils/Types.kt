@@ -49,8 +49,8 @@ data class KeyboardDefinition(
     companion object
 }
 
-@optics
 // Almost a 4x4 grid, but the bottom is mostly spacebar
+@optics
 data class KeyboardC(
     val arr: List<List<KeyItemC>>,
 ) {
