@@ -63,6 +63,10 @@ const val DEFAULT_CIRCULAR_DRAG_ENABLED = 1
 const val DEFAULT_CLOCKWISE_DRAG_ACTION = 0
 const val DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION = 1
 const val DEFAULT_GHOST_KEYS_ENABLED = 0
+const val DEFAULT_RELATED_SYMBOLS_ENABLED = 0
+const val DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS = 600
+const val MIN_RELATED_SYMBOLS_HOLD_DELAY_MS = 200
+const val MAX_RELATED_SYMBOLS_HOLD_DELAY_MS = 3000
 const val DEFAULT_SLIDE_HOLD_ENABLED = 0
 const val DEFAULT_KEY_MODIFICATIONS = ""
 const val DEFAULT_IGNORE_BOTTOM_PADDING = 0
@@ -263,6 +267,16 @@ data class AppSettings(
         defaultValue = DEFAULT_GHOST_KEYS_ENABLED.toString(),
     )
     val ghostKeysEnabled: Int,
+    @ColumnInfo(
+        name = "related_symbols_enabled",
+        defaultValue = DEFAULT_RELATED_SYMBOLS_ENABLED.toString(),
+    )
+    val relatedSymbolsEnabled: Int,
+    @ColumnInfo(
+        name = "related_symbols_hold_delay_ms",
+        defaultValue = DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS.toString(),
+    )
+    val relatedSymbolsHoldDelayMs: Int,
     @ColumnInfo(
         name = "slide_hold_enabled",
         defaultValue = DEFAULT_SLIDE_HOLD_ENABLED.toString(),
@@ -561,6 +575,10 @@ data class BehaviorUpdate(
     val counterclockwiseDragAction: Int,
     @ColumnInfo(name = "ghost_keys_enabled")
     val ghostKeysEnabled: Int,
+    @ColumnInfo(name = "related_symbols_enabled")
+    val relatedSymbolsEnabled: Int,
+    @ColumnInfo(name = "related_symbols_hold_delay_ms")
+    val relatedSymbolsHoldDelayMs: Int,
     @ColumnInfo(name = "slide_hold_enabled")
     val slideHoldEnabled: Int,
     @ColumnInfo(name = "switch_ime_mode")
@@ -710,7 +728,7 @@ class AppSettingsRepository(
 }
 
 @Database(
-    version = 31,
+    version = 32,
     entities = [AppSettings::class],
     exportSchema = true,
 )
@@ -763,6 +781,7 @@ abstract class AppDB : RoomDatabase() {
                             MIGRATION_28_29,
                             MIGRATION_29_30,
                             MIGRATION_30_31,
+                            MIGRATION_31_32,
                         )
                         // Necessary because it can't insert data on creation
                         .addCallback(

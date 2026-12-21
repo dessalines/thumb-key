@@ -350,3 +350,15 @@ val MIGRATION_30_31 =
             )
         }
     }
+
+val MIGRATION_31_32 =
+    object : Migration(31, 32) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE AppSettings ADD COLUMN related_symbols_enabled INTEGER NOT NULL DEFAULT $DEFAULT_RELATED_SYMBOLS_ENABLED",
+            )
+            db.execSQL(
+                "ALTER TABLE AppSettings ADD COLUMN related_symbols_hold_delay_ms INTEGER NOT NULL DEFAULT $DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS",
+            )
+        }
+    }
