@@ -104,6 +104,8 @@
     <string name="ghost_keys_description">Access hidden symbol keys without switching to numeric view</string>
     <string name="slide_hold_enable">Slide-hold cursor movement</string>
     <string name="slide_hold_description">Slide and hold to repeat cursor movement, slide-return-hold for word movement. Backspace: slide-hold to repeat delete, slide-return-hold for word delete.</string>
+    <string name="backspace_hold_repeat_enable">Backspace: Hold to keep deleting words</string>
+    <string name="backspace_hold_repeat_description">Deletes word after word until you let go. When off, holding deletes one word.</string>
     <string name="backup_database">Backup database</string>
     <string name="restore_database">Restore database</string>
     <string name="restore_database_warning">Warning: This will clear out your current database</string>

@@ -42,6 +42,7 @@ import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.AppSettingsViewModel
 import com.dessalines.thumbkey.db.BehaviorUpdate
 import com.dessalines.thumbkey.db.DEFAULT_AUTO_CAPITALIZE
+import com.dessalines.thumbkey.db.DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CIRCULAR_DRAG_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLOCKWISE_DRAG_ACTION
 import com.dessalines.thumbkey.db.DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION
@@ -106,6 +107,8 @@ fun BehaviorScreen(
         CircularDragAction.entries[settings?.counterclockwiseDragAction ?: DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION]
     var ghostKeysEnabledState = (settings?.ghostKeysEnabled ?: DEFAULT_GHOST_KEYS_ENABLED).toBool()
     var slideHoldEnabledState = (settings?.slideHoldEnabled ?: DEFAULT_SLIDE_HOLD_ENABLED).toBool()
+    var backspaceHoldRepeatEnabledState =
+        (settings?.backspaceHoldRepeatEnabled ?: DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED).toBool()
     var switchImeModeState = ImeSwitchMode.entries[settings?.switchImeMode ?: DEFAULT_SWITCH_IME_MODE]
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -133,6 +136,7 @@ fun BehaviorScreen(
                 counterclockwiseDragAction = counterclockwiseDragActionState.ordinal,
                 ghostKeysEnabled = ghostKeysEnabledState.toInt(),
                 slideHoldEnabled = slideHoldEnabledState.toInt(),
+                backspaceHoldRepeatEnabled = backspaceHoldRepeatEnabledState.toInt(),
                 switchImeMode = switchImeModeState.ordinal,
             ),
         )
@@ -357,6 +361,25 @@ fun BehaviorScreen(
                             Icon(
                                 imageVector = Icons.Outlined.SwipeRight,
                                 contentDescription = stringResource(R.string.slide_hold_enable),
+                            )
+                        },
+                    )
+                    SwitchPreference(
+                        value = backspaceHoldRepeatEnabledState,
+                        onValueChange = {
+                            backspaceHoldRepeatEnabledState = it
+                            updateBehavior()
+                        },
+                        title = {
+                            Text(stringResource(R.string.backspace_hold_repeat_enable))
+                        },
+                        summary = {
+                            Text(stringResource(R.string.backspace_hold_repeat_description))
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                                contentDescription = stringResource(R.string.backspace_hold_repeat_enable),
                             )
                         },
                     )
