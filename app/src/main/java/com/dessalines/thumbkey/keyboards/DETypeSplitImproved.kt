@@ -88,6 +88,7 @@ val KB_DE_TYPESPLIT_IMPROVED_MAIN =
                         ),
                     backgroundColor = SURFACE_VARIANT,
                     longPress = DeleteWordBeforeCursor,
+                    repeatLongPress = true,
                 ),
                 KeyItemC(
                     center = KeyC("i", size = LARGE),
@@ -330,6 +331,7 @@ val KB_DE_TYPESPLIT_IMPROVED_SHIFTED =
                     bottom = KeyC(";"),
                     backgroundColor = SURFACE_VARIANT,
                     longPress = DeleteWordBeforeCursor,
+                    repeatLongPress = true,
                 ),
                 KeyItemC(
                     center = KeyC("I", size = LARGE),

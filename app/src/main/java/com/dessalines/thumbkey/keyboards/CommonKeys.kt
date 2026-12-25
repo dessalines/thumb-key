@@ -336,6 +336,7 @@ val BACKSPACE_KEY_ITEM =
         right = DELETE_WORD_AFTER_CURSOR_KEYC,
         backgroundColor = SURFACE_VARIANT,
         longPress = DeleteWordBeforeCursor,
+        repeatLongPress = true,
     )
 
 val BACKSPACE_WIDE_KEY_ITEM = BACKSPACE_KEY_ITEM.copy(widthMultiplier = 3)

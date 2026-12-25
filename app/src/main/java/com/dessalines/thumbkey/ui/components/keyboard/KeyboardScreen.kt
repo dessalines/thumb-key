@@ -48,6 +48,7 @@ import com.dessalines.thumbkey.db.DEFAULT_ANIMATION_SPEED
 import com.dessalines.thumbkey.db.DEFAULT_AUTO_CAPITALIZE
 import com.dessalines.thumbkey.db.DEFAULT_AUTO_SIZE_KEYS
 import com.dessalines.thumbkey.db.DEFAULT_BACKDROP_ENABLED
+import com.dessalines.thumbkey.db.DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CIRCULAR_DRAG_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLIPBOARD_HISTORY_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLOCKWISE_DRAG_ACTION
@@ -319,6 +320,8 @@ fun KeyboardScreen(
         CircularDragAction.entries[settings?.counterclockwiseDragAction ?: DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION]
     val ghostKeysEnabled = (settings?.ghostKeysEnabled ?: DEFAULT_GHOST_KEYS_ENABLED).toBool()
     val slideHoldEnabled = (settings?.slideHoldEnabled ?: DEFAULT_SLIDE_HOLD_ENABLED).toBool()
+    val backspaceHoldRepeatEnabled =
+        (settings?.backspaceHoldRepeatEnabled ?: DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED).toBool()
 
     val keyboardOpacity = (settings?.keyboardOpacity ?: DEFAULT_KEYBOARD_OPACITY).coerceIn(MIN_KEYBOARD_OPACITY, MAX_KEYBOARD_OPACITY)
     val floatingHandlePosition =
@@ -629,6 +632,7 @@ fun KeyboardScreen(
                                         clockwiseDragAction = clockwiseDragAction,
                                         counterclockwiseDragAction = counterclockwiseDragAction,
                                         slideHoldEnabled = slideHoldEnabled,
+                                        backspaceHoldRepeatEnabled = backspaceHoldRepeatEnabled,
                                     )
                                 }
                             }
@@ -859,6 +863,7 @@ fun KeyboardScreen(
                                         clockwiseDragAction = clockwiseDragAction,
                                         counterclockwiseDragAction = counterclockwiseDragAction,
                                         slideHoldEnabled = slideHoldEnabled,
+                                        backspaceHoldRepeatEnabled = backspaceHoldRepeatEnabled,
                                     )
                                 }
                             }
@@ -1081,6 +1086,7 @@ fun KeyboardScreen(
                             clockwiseDragAction = clockwiseDragAction,
                             counterclockwiseDragAction = counterclockwiseDragAction,
                             slideHoldEnabled = slideHoldEnabled,
+                            backspaceHoldRepeatEnabled = backspaceHoldRepeatEnabled,
                             onSketchAction = onSketchAction,
                         )
                     }
@@ -1319,6 +1325,7 @@ fun KeyboardScreen(
                                             clockwiseDragAction = clockwiseDragAction,
                                             counterclockwiseDragAction = counterclockwiseDragAction,
                                             slideHoldEnabled = slideHoldEnabled,
+                                            backspaceHoldRepeatEnabled = backspaceHoldRepeatEnabled,
                                         )
                                     }
                                 }
