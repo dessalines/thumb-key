@@ -97,17 +97,12 @@ import kotlin.time.TimeSource
 // magic number found from trial and error
 private const val DRAG_RETURN_THRESHOLD_FACTOR = 0.71f
 
-private const val HOLD_REPEAT_SLOW_TICK_THRESHOLD = 4 // number of ticks at the slow rate
-private const val HOLD_REPEAT_SLOW_TICK_DELAY_MS = 300L // ms between ticks during slow phase
-private const val HOLD_REPEAT_FAST_TICK_DELAY_MS = 100L // ms between ticks during fast phase
+private const val SLIDE_HOLD_SLOW_TICK_THRESHOLD = 4 // number of ticks at the slow rate
+private const val SLIDE_HOLD_SLOW_TICK_DELAY_MS = 300L // ms between ticks during slow phase
+private const val SLIDE_HOLD_FAST_TICK_DELAY_MS = 100L // ms between ticks during fast phase
 
-/** How long to wait before the next repeat of a held key or slide, given the repeats so far. */
-private fun holdTickDelayMs(tickCount: Int): Long =
-    if (tickCount < HOLD_REPEAT_SLOW_TICK_THRESHOLD) {
-        HOLD_REPEAT_SLOW_TICK_DELAY_MS
-    } else {
-        HOLD_REPEAT_FAST_TICK_DELAY_MS
-    }
+private const val LONG_PRESS_REPEAT_INITIAL_DELAY_MS = 600L // ms from the long press to its first repeat
+private const val LONG_PRESS_REPEAT_DELAY_MS = 100L // ms between the repeats after that
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -258,7 +253,13 @@ fun KeyboardKey(
         suspend fun repeatCursorMovement(dir: SwipeDirection) {
             var tickCount = 0
             while (currentCoroutineContext().isActive) {
-                delay(holdTickDelayMs(tickCount))
+                val delayMs =
+                    if (tickCount < SLIDE_HOLD_SLOW_TICK_THRESHOLD) {
+                        SLIDE_HOLD_SLOW_TICK_DELAY_MS
+                    } else {
+                        SLIDE_HOLD_FAST_TICK_DELAY_MS
+                    }
+                delay(delayMs)
                 val keyCode =
                     when (dir) {
                         SwipeDirection.LEFT -> {
@@ -294,7 +295,13 @@ fun KeyboardKey(
         suspend fun repeatDeleteAction() {
             var tickCount = 0
             while (currentCoroutineContext().isActive) {
-                delay(holdTickDelayMs(tickCount))
+                val delayMs =
+                    if (tickCount < SLIDE_HOLD_SLOW_TICK_THRESHOLD) {
+                        SLIDE_HOLD_SLOW_TICK_DELAY_MS
+                    } else {
+                        SLIDE_HOLD_FAST_TICK_DELAY_MS
+                    }
+                delay(delayMs)
                 if (slideHoldReturnDetected) {
                     deleteWordBeforeCursor(ime)
                 } else {
@@ -471,13 +478,13 @@ fun KeyboardKey(
                                 longPressRepeatJob?.cancel()
                                 longPressRepeatJob =
                                     scope.launch {
-                                        var tickCount = 0
+                                        // A longer first wait leaves time to let go after one word
+                                        delay(LONG_PRESS_REPEAT_INITIAL_DELAY_MS)
                                         while (currentCoroutineContext().isActive) {
-                                            delay(holdTickDelayMs(tickCount))
                                             // Checked here too, as the cancel on release waits for a recomposition
                                             if (!isPressed) break
                                             performLongPress()
-                                            tickCount++
+                                            delay(LONG_PRESS_REPEAT_DELAY_MS)
                                         }
                                     }
                             }
