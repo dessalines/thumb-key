@@ -350,3 +350,12 @@ val MIGRATION_30_31 =
             )
         }
     }
+
+val MIGRATION_31_32 =
+    object : Migration(31, 32) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE AppSettings ADD COLUMN backspace_hold_repeat_enabled INTEGER NOT NULL DEFAULT $DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED",
+            )
+        }
+    }

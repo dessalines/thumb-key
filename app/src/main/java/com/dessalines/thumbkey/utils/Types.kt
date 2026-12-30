@@ -74,6 +74,8 @@ data class KeyItemC(
     val swipeType: SwipeNWay = SwipeNWay.EIGHT_WAY,
     val slideType: SlideType = SlideType.NONE,
     val longPress: KeyAction? = null,
+    // Whether holding the key can repeat its long press until release, if that's turned on
+    val repeatLongPress: Boolean = false,
 ) {
     companion object
 
