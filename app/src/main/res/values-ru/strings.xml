@@ -166,4 +166,23 @@
     <string name="ime_switch_mode_next">Переключаться на следующий в списке</string>
     <string name="magma">Магма</string>
     <string name="floating">Плавающее</string>
+    <string name="search_back">Назад</string>
+    <string name="emoji_search_hint">Поиск эмодзи</string>
+    <string name="emoji_search_no_matches">Эмодзи не найдены</string>
+    <string name="clipboard_search_hint">Поиск в буфере обмена</string>
+    <string name="clipboard_search_no_matches">Записи не найдены</string>
+    <string name="keyboard_opacity">Непрозрачность клавиатуры: %1$s%%</string>
+    <string name="floating_handle_position">Положение ручки плавающей клавиатуры</string>
+    <string name="bottom">Снизу</string>
+    <string name="top">Сверху</string>
+    <string name="floating_drag_handle">Перетащите, чтобы переместить клавиатуру</string>
+    <string name="key_animation">Анимация клавиш</string>
+    <string name="key_animation_slide_from_top">Выезд сверху</string>
+    <string name="key_animation_slide_from_bottom">Выезд снизу</string>
+    <string name="key_animation_slide_from_left">Выезд слева</string>
+    <string name="key_animation_slide_from_right">Выезд справа</string>
+    <string name="key_animation_fade">Проявление</string>
+    <string name="key_animation_from_origin">Из положения клавиши</string>
+    <string name="swipe_trail">След свайпа</string>
+    <string name="swipe_trail_summary">Показывать след при свайпе по клавишам</string>
 </resources>
