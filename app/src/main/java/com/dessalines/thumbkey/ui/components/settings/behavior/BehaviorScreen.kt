@@ -28,7 +28,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableFloatStateOf
@@ -43,6 +42,7 @@ import com.dessalines.thumbkey.R
 import com.dessalines.thumbkey.db.AppSettingsViewModel
 import com.dessalines.thumbkey.db.BehaviorUpdate
 import com.dessalines.thumbkey.db.DEFAULT_AUTO_CAPITALIZE
+import com.dessalines.thumbkey.db.DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CIRCULAR_DRAG_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_CLOCKWISE_DRAG_ACTION
 import com.dessalines.thumbkey.db.DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION
@@ -60,8 +60,6 @@ import com.dessalines.thumbkey.db.DEFAULT_SLIDE_SPACEBAR_DEADZONE_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_SPACEBAR_MULTITAPS
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_IME_MODE
 import com.dessalines.thumbkey.db.DEFAULT_SWITCH_TO_LETTERS_AFTER_SPACE
-import com.dessalines.thumbkey.db.MAX_RELATED_SYMBOLS_HOLD_DELAY_MS
-import com.dessalines.thumbkey.db.MIN_RELATED_SYMBOLS_HOLD_DELAY_MS
 import com.dessalines.thumbkey.ui.components.common.TestOutTextField
 import com.dessalines.thumbkey.ui.components.settings.about.SettingsDivider
 import com.dessalines.thumbkey.utils.CircularDragAction
@@ -110,12 +108,12 @@ fun BehaviorScreen(
     var counterclockwiseDragActionState =
         CircularDragAction.entries[settings?.counterclockwiseDragAction ?: DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION]
     var ghostKeysEnabledState = (settings?.ghostKeysEnabled ?: DEFAULT_GHOST_KEYS_ENABLED).toBool()
-    var relatedSymbolsEnabled = (settings?.relatedSymbolsEnabled ?: DEFAULT_RELATED_SYMBOLS_ENABLED).toBool()
-    var holdDelay = (settings?.relatedSymbolsHoldDelayMs ?: DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS).toFloat()
-    var holdDelaySlider by remember { mutableFloatStateOf(holdDelay) }
-    LaunchedEffect(holdDelay) { holdDelaySlider = holdDelay }
-
+    var relatedSymbolsEnabledState = (settings?.relatedSymbolsEnabled ?: DEFAULT_RELATED_SYMBOLS_ENABLED).toBool()
+    var relatedSymbolsHoldDelayState = (settings?.relatedSymbolsHoldDelayMs ?: DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS).toFloat()
+    var relatedSymbolsHoldDelaySliderState by remember { mutableFloatStateOf(relatedSymbolsHoldDelayState) }
     var slideHoldEnabledState = (settings?.slideHoldEnabled ?: DEFAULT_SLIDE_HOLD_ENABLED).toBool()
+    var backspaceHoldRepeatEnabledState =
+        (settings?.backspaceHoldRepeatEnabled ?: DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED).toBool()
     var switchImeModeState = ImeSwitchMode.entries[settings?.switchImeMode ?: DEFAULT_SWITCH_IME_MODE]
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -142,9 +140,10 @@ fun BehaviorScreen(
                 clockwiseDragAction = clockwiseDragActionState.ordinal,
                 counterclockwiseDragAction = counterclockwiseDragActionState.ordinal,
                 ghostKeysEnabled = ghostKeysEnabledState.toInt(),
-                relatedSymbolsEnabled = relatedSymbolsEnabled.toInt(),
-                relatedSymbolsHoldDelayMs = holdDelay.toInt(),
+                relatedSymbolsEnabled = relatedSymbolsEnabledState.toInt(),
+                relatedSymbolsHoldDelayMs = relatedSymbolsHoldDelayState.toInt(),
                 slideHoldEnabled = slideHoldEnabledState.toInt(),
+                backspaceHoldRepeatEnabled = backspaceHoldRepeatEnabledState.toInt(),
                 switchImeMode = switchImeModeState.ordinal,
             ),
         )
@@ -245,25 +244,25 @@ fun BehaviorScreen(
                     )
                     SettingsDivider()
                     SwitchPreference(
-                        value = relatedSymbolsEnabled,
+                        value = relatedSymbolsEnabledState,
                         onValueChange = {
-                            relatedSymbolsEnabled = it
+                            relatedSymbolsEnabledState = it
                             updateBehavior()
                         },
                         title = { Text(stringResource(R.string.related_symbols_enable)) },
                     )
                     SliderPreference(
-                        enabled = relatedSymbolsEnabled,
-                        value = holdDelay,
-                        sliderValue = holdDelaySlider,
-                        onSliderValueChange = { holdDelaySlider = it },
+                        enabled = relatedSymbolsEnabledState,
+                        value = relatedSymbolsHoldDelayState,
+                        sliderValue = relatedSymbolsHoldDelaySliderState,
+                        onSliderValueChange = { relatedSymbolsHoldDelaySliderState = it },
                         onValueChange = {
-                            holdDelay = it
+                            relatedSymbolsHoldDelayState = it
                             updateBehavior()
                         },
-                        valueRange = MIN_RELATED_SYMBOLS_HOLD_DELAY_MS.toFloat()..MAX_RELATED_SYMBOLS_HOLD_DELAY_MS.toFloat(),
+                        valueRange = 200f..3000f,
                         title = {
-                            Text(stringResource(R.string.related_symbols_hold_delay, holdDelaySlider.toInt().toString()))
+                            Text(stringResource(R.string.related_symbols_hold_delay, relatedSymbolsHoldDelaySliderState.toInt().toString()))
                         },
                     )
                     SettingsDivider()
@@ -392,6 +391,25 @@ fun BehaviorScreen(
                             Icon(
                                 imageVector = Icons.Outlined.SwipeRight,
                                 contentDescription = stringResource(R.string.slide_hold_enable),
+                            )
+                        },
+                    )
+                    SwitchPreference(
+                        value = backspaceHoldRepeatEnabledState,
+                        onValueChange = {
+                            backspaceHoldRepeatEnabledState = it
+                            updateBehavior()
+                        },
+                        title = {
+                            Text(stringResource(R.string.backspace_hold_repeat_enable))
+                        },
+                        summary = {
+                            Text(stringResource(R.string.backspace_hold_repeat_description))
+                        },
+                        icon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.Backspace,
+                                contentDescription = stringResource(R.string.backspace_hold_repeat_enable),
                             )
                         },
                     )

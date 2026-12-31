@@ -1,13 +1,13 @@
 steps:
   prettier_markdown_check:
-    image: jauderho/prettier:3.10.2-alpine
+    image: jauderho/prettier:3.10.3-alpine
     commands:
       - prettier -c "**/*.md" "**/*.yml"
     when:
       - event: pull_request
 
   check_formatting:
-    image: cimg/android:2026.11.4
+    image: cimg/android:2026.12.1
     commands:
       - sudo chown -R circleci:circleci .
       - ./gradlew lintKotlin
@@ -17,7 +17,7 @@ steps:
       - event: pull_request
 
   check_android_lint:
-    image: cimg/android:2026.11.4
+    image: cimg/android:2026.12.1
     commands:
       - sudo chown -R circleci:circleci .
       - ./gradlew lint
@@ -27,7 +27,7 @@ steps:
       - event: pull_request
 
   build_project:
-    image: cimg/android:2026.11.4
+    image: cimg/android:2026.12.1
     commands:
       - sudo chown -R circleci:circleci .
       - ./gradlew assembleDebug

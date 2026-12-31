@@ -65,9 +65,8 @@ const val DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION = 1
 const val DEFAULT_GHOST_KEYS_ENABLED = 0
 const val DEFAULT_RELATED_SYMBOLS_ENABLED = 0
 const val DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS = 600
-const val MIN_RELATED_SYMBOLS_HOLD_DELAY_MS = 200
-const val MAX_RELATED_SYMBOLS_HOLD_DELAY_MS = 3000
 const val DEFAULT_SLIDE_HOLD_ENABLED = 0
+const val DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED = 0
 const val DEFAULT_KEY_MODIFICATIONS = ""
 const val DEFAULT_IGNORE_BOTTOM_PADDING = 0
 const val DEFAULT_SHOW_TOAST_ON_LAYOUT_SWITCH = 1
@@ -282,6 +281,11 @@ data class AppSettings(
         defaultValue = DEFAULT_SLIDE_HOLD_ENABLED.toString(),
     )
     val slideHoldEnabled: Int,
+    @ColumnInfo(
+        name = "backspace_hold_repeat_enabled",
+        defaultValue = DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED.toString(),
+    )
+    val backspaceHoldRepeatEnabled: Int,
     @ColumnInfo(
         name = "key_modifications",
         defaultValue = "",
@@ -581,6 +585,8 @@ data class BehaviorUpdate(
     val relatedSymbolsHoldDelayMs: Int,
     @ColumnInfo(name = "slide_hold_enabled")
     val slideHoldEnabled: Int,
+    @ColumnInfo(name = "backspace_hold_repeat_enabled")
+    val backspaceHoldRepeatEnabled: Int,
     @ColumnInfo(name = "switch_ime_mode")
     val switchImeMode: Int = DEFAULT_SWITCH_IME_MODE,
 )
@@ -728,7 +734,7 @@ class AppSettingsRepository(
 }
 
 @Database(
-    version = 32,
+    version = 33,
     entities = [AppSettings::class],
     exportSchema = true,
 )
@@ -782,6 +788,7 @@ abstract class AppDB : RoomDatabase() {
                             MIGRATION_29_30,
                             MIGRATION_30_31,
                             MIGRATION_31_32,
+                            MIGRATION_32_33,
                         )
                         // Necessary because it can't insert data on creation
                         .addCallback(

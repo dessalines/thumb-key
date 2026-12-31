@@ -231,6 +231,8 @@ fun Copy<KeyItemC>.modifyKeyItemC(serializable: KeyItemCSerializable) {
     KeyItemC.bottomRight transform { modifyKeyC(it, serializable.bottomRight) }
 
     KeyItemC.longPress transform { modifyLongPress(it, serializable.longPress) }
+    // The repeat was meant for the long press that this replaces
+    KeyItemC.repeatLongPress transform { it && serializable.longPress == null }
 
     KeyItemC.widthMultiplier transform { serializable.widthMultiplier ?: it }
     KeyItemC.backgroundColor transform { serializable.backgroundColor ?: it }

@@ -49,8 +49,8 @@ data class KeyboardDefinition(
     companion object
 }
 
-@optics
 // Almost a 4x4 grid, but the bottom is mostly spacebar
+@optics
 data class KeyboardC(
     val arr: List<List<KeyItemC>>,
 ) {
@@ -74,6 +74,8 @@ data class KeyItemC(
     val swipeType: SwipeNWay = SwipeNWay.EIGHT_WAY,
     val slideType: SlideType = SlideType.NONE,
     val longPress: KeyAction? = null,
+    // Whether holding the key can repeat its long press until release, if that's turned on
+    val repeatLongPress: Boolean = false,
 ) {
     companion object
 
