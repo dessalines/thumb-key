@@ -1252,7 +1252,7 @@ fun neon(): Pair<ColorScheme, ColorScheme> {
     val md_theme_light_tertiary = md_theme_light_secondary // Legend Pressed
     val md_theme_light_onTertiary = Color(0xFF44263E)
     val md_theme_light_tertiaryContainer = Color(0x803D2582) // Key Up
-    val md_theme_light_onTertiaryContainer = Color(0xFFFFD7F2)
+    val md_theme_light_onTertiaryContainer = Color(0xFF3991F1)
     val md_theme_light_error = Color(0xFFFFB4AB)
     val md_theme_light_errorContainer = Color(0xFF93000A)
     val md_theme_light_onError = Color(0xFF690005)
@@ -1283,7 +1283,7 @@ fun neon(): Pair<ColorScheme, ColorScheme> {
     val md_theme_dark_tertiary = md_theme_dark_secondary // Legend Pressed
     val md_theme_dark_onTertiary = Color(0xFF44263E)
     val md_theme_dark_tertiaryContainer = Color(0x800E539F) // Key Up
-    val md_theme_dark_onTertiaryContainer = Color(0xFFFFD7F2)
+    val md_theme_dark_onTertiaryContainer = Color(0xFF644ab3)
     val md_theme_dark_error = Color(0xFFFFB4AB)
     val md_theme_dark_errorContainer = Color(0xFF93000A)
     val md_theme_dark_onError = Color(0xFF690005)
