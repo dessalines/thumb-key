@@ -1769,26 +1769,42 @@ fun autoCapitalizeCheck(ime: IMEService): Boolean = ime.currentInputConnection.g
  * Avoid capitalizing or switching to shifted mode in certain edit boxes
  */
 fun isUriOrEmailOrPasswordField(ime: IMEService): Boolean {
-    val inputType = ime.currentInputEditorInfo.inputType and (InputType.TYPE_MASK_VARIATION)
-    return listOf(
-        InputType.TYPE_TEXT_VARIATION_URI,
-        InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-        InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-        InputType.TYPE_TEXT_VARIATION_PASSWORD,
-        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-        InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-        InputType.TYPE_NUMBER_VARIATION_PASSWORD,
-    ).contains(inputType) ||
-        ime.currentInputEditorInfo.inputType == EditorInfo.TYPE_NULL
+    val inputType = ime.currentInputEditorInfo.inputType
+    if (inputType == EditorInfo.TYPE_NULL || isPasswordField(ime)) return true
+
+    val isText = (inputType and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT
+    val variation = inputType and InputType.TYPE_MASK_VARIATION
+    return isText &&
+        variation in
+        listOf(
+            InputType.TYPE_TEXT_VARIATION_URI,
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+            InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+        )
 }
 
+/**
+ * Variation values are only meaningful within their class: 0x10 is a URI for
+ * text fields, but a password for number fields. So always check the class too.
+ */
 fun isPasswordField(ime: IMEService): Boolean {
-    val inputType = ime.currentInputEditorInfo.inputType and (InputType.TYPE_MASK_VARIATION)
-    return listOf(
-        InputType.TYPE_TEXT_VARIATION_PASSWORD,
-        InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-        InputType.TYPE_NUMBER_VARIATION_PASSWORD,
-    ).contains(inputType)
+    val inputType = ime.currentInputEditorInfo.inputType
+    val variation = inputType and InputType.TYPE_MASK_VARIATION
+    return when (inputType and InputType.TYPE_MASK_CLASS) {
+        InputType.TYPE_CLASS_TEXT -> {
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        }
+
+        InputType.TYPE_CLASS_NUMBER -> {
+            variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+        }
+
+        else -> {
+            false
+        }
+    }
 }
 
 fun deleteWordBeforeCursor(ime: IMEService) {
