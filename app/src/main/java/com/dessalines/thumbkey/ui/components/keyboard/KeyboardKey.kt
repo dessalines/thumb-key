@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import com.dessalines.thumbkey.IMEService
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS
 import com.dessalines.thumbkey.utils.CircularDirection
 import com.dessalines.thumbkey.utils.CircularDragAction
 import com.dessalines.thumbkey.utils.FontSizeVariant
@@ -72,6 +73,7 @@ import com.dessalines.thumbkey.utils.circularDirection
 import com.dessalines.thumbkey.utils.colorVariantToColor
 import com.dessalines.thumbkey.utils.deleteWordBeforeCursor
 import com.dessalines.thumbkey.utils.doneKeyAction
+import com.dessalines.thumbkey.utils.findRelatedSymbols
 import com.dessalines.thumbkey.utils.fontSizeVariantToFontSize
 import com.dessalines.thumbkey.utils.isPasswordField
 import com.dessalines.thumbkey.utils.nextWordAfterCursor
@@ -159,6 +161,8 @@ fun KeyboardKey(
     counterclockwiseDragAction: CircularDragAction,
     slideHoldEnabled: Boolean,
     backspaceHoldRepeatEnabled: Boolean,
+    relatedSymbolsEnabled: Boolean = false,
+    relatedSymbolsHoldDelayMs: Int = DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS,
     onSketchAction: (action: KeyAction.Sketch) -> Unit = {},
 ) {
     SoundEffectOnInteraction(enabled = false) {
@@ -210,6 +214,10 @@ fun KeyboardKey(
         // Repeats the long press while the key is held. Not null from the long press to the release.
         var longPressRepeatJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
+        // The related symbols popup, and the direction of the swipe being held
+        var relatedSymbols by remember { mutableStateOf<List<String>?>(null) }
+        var heldSwipe by remember { mutableStateOf<SwipeDirection?>(null) }
+
         val backgroundColor =
             if (!(isDragged.value || isPressed)) {
                 colorVariantToColor(colorVariant = key.backgroundColor)
@@ -247,6 +255,23 @@ fun KeyboardKey(
             } else {
                 longPressRepeatJob?.cancel()
                 longPressRepeatJob = null
+            }
+        }
+
+        LaunchedEffect(isPressed, isDragged.value, heldSwipe) {
+            if (!relatedSymbolsEnabled || !(isPressed || isDragged.value)) return@LaunchedEffect
+            val swipe = heldSwipe
+            val action =
+                when {
+                    swipe != null -> key.getSwipe(swipe)?.action ?: ghostKey?.getSwipe(swipe)?.action
+                    key.longPress == null -> key.center.action
+                    else -> null
+                }
+            val symbols = action?.let { findRelatedSymbols(it) } ?: return@LaunchedEffect
+            delay(relatedSymbolsHoldDelayMs.toLong())
+            relatedSymbols = symbols
+            if (vibrateOnTap) {
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             }
         }
 
@@ -406,6 +431,9 @@ fun KeyboardKey(
                     indication = null,
                     hapticFeedbackEnabled = false, // We manually trigger haptics instead
                     onClick = {
+                        // This is the release of a hold that opened the popup
+                        if (relatedSymbols != null) return@combinedClickable
+
                         // Set the last key info, and the tap count
                         val cAction = key.center.action
                         lastAction.value?.let { (lastAction, time) ->
@@ -501,6 +529,7 @@ fun KeyboardKey(
                             change.consume()
                             // The finger drifted during a repeating hold: keep repeating, don't slide
                             if (longPressRepeatJob != null) return@detectDragGestures
+                            if (relatedSymbols != null) return@detectDragGestures
 
                             val (x, y) = dragAmount
                             offsetX += x
@@ -510,6 +539,16 @@ fun KeyboardKey(
                             if (offset.getDistanceSquared() > maxOffset.getDistanceSquared()) {
                                 maxOffset =
                                     offset
+                            }
+
+                            if (key.slideType == SlideType.NONE) {
+                                heldSwipe =
+                                    swipeDirection(
+                                        offsetX,
+                                        offsetY,
+                                        minSwipeLength,
+                                        if (ghostKey == null) key.swipeType else SwipeNWay.EIGHT_WAY,
+                                    )
                             }
 
                             // First detection is large enough to preserve swipe actions.
@@ -704,12 +743,28 @@ fun KeyboardKey(
                                 }
                             }
                         },
+                        onDragCancel = {
+                            isDragged.value = false
+                            heldSwipe = null
+                        },
                         onDragEnd = {
+                            heldSwipe = null
+
                             // The hold already did its actions, so its release isn't a swipe
                             if (longPressRepeatJob != null) {
                                 longPressRepeatJob?.cancel()
                                 longPressRepeatJob = null
                                 isDragged.value = false
+                                return@detectDragGestures
+                            }
+
+                            // Same for a hold that opened the related symbols popup
+                            if (relatedSymbols != null) {
+                                isDragged.value = false
+                                offsetX = 0f
+                                offsetY = 0f
+                                maxOffset = Offset(0f, 0f)
+                                positions = listOf()
                                 return@detectDragGestures
                             }
 
@@ -1077,6 +1132,40 @@ fun KeyboardKey(
                 key.getSwipe(SwipeDirection.BOTTOM_RIGHT)?.let {
                     KeyText(it, (keySize - keyBorderWidth).dp, hideLetters, hideSymbols, capsLock)
                 }
+            }
+
+            relatedSymbols?.let { symbols ->
+                RelatedSymbolsPopup(
+                    symbols = symbols,
+                    keyRadius = keyRadius,
+                    keyBorderWidth = keyBorderWidth,
+                    onDismiss = { relatedSymbols = null },
+                    onSelectSymbol = { symbol ->
+                        val action = KeyAction.CommitText(symbol)
+                        performKeyAction(
+                            action = action,
+                            ime = ime,
+                            autoCapitalize = autoCapitalize,
+                            keyboardSettings = keyboardSettings,
+                            onToggleShiftMode = onToggleShiftMode,
+                            onToggleCtrlMode = onToggleCtrlMode,
+                            onToggleAltMode = onToggleAltMode,
+                            onToggleNumericMode = onToggleNumericMode,
+                            onToggleEmojiMode = onToggleEmojiMode,
+                            onToggleClipboardMode = onToggleClipboardMode,
+                            onToggleSketchMode = onToggleSketchMode,
+                            onToggleCapsLock = onToggleCapsLock,
+                            onToggleHideLetters = onToggleHideLetters,
+                            onAutoCapitalize = onAutoCapitalize,
+                            onSwitchLanguage = onSwitchLanguage,
+                            onChangePosition = onChangePosition,
+                            onKeyEvent = onKeyEvent,
+                            onSketchAction = onSketchAction,
+                        )
+                        doneKeyAction(action, isDragged, releasedFeedback)
+                        lastAction.value = Pair(action, TimeSource.Monotonic.markNow())
+                    },
+                )
             }
 
             if (!isPasswordField) {

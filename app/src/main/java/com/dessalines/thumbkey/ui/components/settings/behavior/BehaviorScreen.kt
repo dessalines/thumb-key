@@ -49,6 +49,8 @@ import com.dessalines.thumbkey.db.DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION
 import com.dessalines.thumbkey.db.DEFAULT_DRAG_RETURN_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_GHOST_KEYS_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_MIN_SWIPE_LENGTH
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_ENABLED
+import com.dessalines.thumbkey.db.DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS
 import com.dessalines.thumbkey.db.DEFAULT_SLIDE_BACKSPACE_DEADZONE_ENABLED
 import com.dessalines.thumbkey.db.DEFAULT_SLIDE_CURSOR_MOVEMENT_MODE
 import com.dessalines.thumbkey.db.DEFAULT_SLIDE_ENABLED
@@ -106,6 +108,9 @@ fun BehaviorScreen(
     var counterclockwiseDragActionState =
         CircularDragAction.entries[settings?.counterclockwiseDragAction ?: DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION]
     var ghostKeysEnabledState = (settings?.ghostKeysEnabled ?: DEFAULT_GHOST_KEYS_ENABLED).toBool()
+    var relatedSymbolsEnabledState = (settings?.relatedSymbolsEnabled ?: DEFAULT_RELATED_SYMBOLS_ENABLED).toBool()
+    var relatedSymbolsHoldDelayState = (settings?.relatedSymbolsHoldDelayMs ?: DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS).toFloat()
+    var relatedSymbolsHoldDelaySliderState by remember { mutableFloatStateOf(relatedSymbolsHoldDelayState) }
     var slideHoldEnabledState = (settings?.slideHoldEnabled ?: DEFAULT_SLIDE_HOLD_ENABLED).toBool()
     var backspaceHoldRepeatEnabledState =
         (settings?.backspaceHoldRepeatEnabled ?: DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED).toBool()
@@ -135,6 +140,8 @@ fun BehaviorScreen(
                 clockwiseDragAction = clockwiseDragActionState.ordinal,
                 counterclockwiseDragAction = counterclockwiseDragActionState.ordinal,
                 ghostKeysEnabled = ghostKeysEnabledState.toInt(),
+                relatedSymbolsEnabled = relatedSymbolsEnabledState.toInt(),
+                relatedSymbolsHoldDelayMs = relatedSymbolsHoldDelayState.toInt(),
                 slideHoldEnabled = slideHoldEnabledState.toInt(),
                 backspaceHoldRepeatEnabled = backspaceHoldRepeatEnabledState.toInt(),
                 switchImeMode = switchImeModeState.ordinal,
@@ -233,6 +240,29 @@ fun BehaviorScreen(
                                 imageVector = Icons.Outlined.Swipe,
                                 contentDescription = null,
                             )
+                        },
+                    )
+                    SettingsDivider()
+                    SwitchPreference(
+                        value = relatedSymbolsEnabledState,
+                        onValueChange = {
+                            relatedSymbolsEnabledState = it
+                            updateBehavior()
+                        },
+                        title = { Text(stringResource(R.string.related_symbols_enable)) },
+                    )
+                    SliderPreference(
+                        enabled = relatedSymbolsEnabledState,
+                        value = relatedSymbolsHoldDelayState,
+                        sliderValue = relatedSymbolsHoldDelaySliderState,
+                        onSliderValueChange = { relatedSymbolsHoldDelaySliderState = it },
+                        onValueChange = {
+                            relatedSymbolsHoldDelayState = it
+                            updateBehavior()
+                        },
+                        valueRange = 200f..3000f,
+                        title = {
+                            Text(stringResource(R.string.related_symbols_hold_delay, relatedSymbolsHoldDelaySliderState.toInt().toString()))
                         },
                     )
                     SettingsDivider()

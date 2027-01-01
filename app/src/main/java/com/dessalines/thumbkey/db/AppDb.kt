@@ -63,6 +63,8 @@ const val DEFAULT_CIRCULAR_DRAG_ENABLED = 1
 const val DEFAULT_CLOCKWISE_DRAG_ACTION = 0
 const val DEFAULT_COUNTERCLOCKWISE_DRAG_ACTION = 1
 const val DEFAULT_GHOST_KEYS_ENABLED = 0
+const val DEFAULT_RELATED_SYMBOLS_ENABLED = 0
+const val DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS = 600
 const val DEFAULT_SLIDE_HOLD_ENABLED = 0
 const val DEFAULT_BACKSPACE_HOLD_REPEAT_ENABLED = 0
 const val DEFAULT_KEY_MODIFICATIONS = ""
@@ -264,6 +266,16 @@ data class AppSettings(
         defaultValue = DEFAULT_GHOST_KEYS_ENABLED.toString(),
     )
     val ghostKeysEnabled: Int,
+    @ColumnInfo(
+        name = "related_symbols_enabled",
+        defaultValue = DEFAULT_RELATED_SYMBOLS_ENABLED.toString(),
+    )
+    val relatedSymbolsEnabled: Int,
+    @ColumnInfo(
+        name = "related_symbols_hold_delay_ms",
+        defaultValue = DEFAULT_RELATED_SYMBOLS_HOLD_DELAY_MS.toString(),
+    )
+    val relatedSymbolsHoldDelayMs: Int,
     @ColumnInfo(
         name = "slide_hold_enabled",
         defaultValue = DEFAULT_SLIDE_HOLD_ENABLED.toString(),
@@ -567,6 +579,10 @@ data class BehaviorUpdate(
     val counterclockwiseDragAction: Int,
     @ColumnInfo(name = "ghost_keys_enabled")
     val ghostKeysEnabled: Int,
+    @ColumnInfo(name = "related_symbols_enabled")
+    val relatedSymbolsEnabled: Int,
+    @ColumnInfo(name = "related_symbols_hold_delay_ms")
+    val relatedSymbolsHoldDelayMs: Int,
     @ColumnInfo(name = "slide_hold_enabled")
     val slideHoldEnabled: Int,
     @ColumnInfo(name = "backspace_hold_repeat_enabled")
@@ -718,7 +734,7 @@ class AppSettingsRepository(
 }
 
 @Database(
-    version = 32,
+    version = 33,
     entities = [AppSettings::class],
     exportSchema = true,
 )
@@ -772,6 +788,7 @@ abstract class AppDB : RoomDatabase() {
                             MIGRATION_29_30,
                             MIGRATION_30_31,
                             MIGRATION_31_32,
+                            MIGRATION_32_33,
                         )
                         // Necessary because it can't insert data on creation
                         .addCallback(
