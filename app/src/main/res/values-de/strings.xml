@@ -145,9 +145,9 @@
     <string name="warning_invalid_mode">Kein Modus \"%s\" bei Tastatur \"%s\".</string>
     <string name="switch_to_letters_after_space">Nach Leerzeichen zu Buchstaben wechseln</string>
     <string name="switch_to_letters_after_space_description">Nach Leerzeichen im numerischen Modus zu Buchstaben zurückkehren</string>
-    <string name="search_layouts">Belegung suchen</string>
+    <string name="search_layouts">Anordnungen suchen</string>
     <string name="clear_search">Suche leeren</string>
-    <string name="no_layouts_found">Keine Belegung gefunden</string>
+    <string name="no_layouts_found">Keine Anordnungen gefunden</string>
     <string name="sketch_hint">Male ein Zeichen. Tippe oder wische deine Taste unten um zu schreiben; halte oder wische hin und zurück für Varianten.</string>
     <string name="sketch_loading">Handschrifterkennung lädt …</string>
     <string name="sketch_load_failed">konnte Handschrifterkennung nicht laden</string>
@@ -185,4 +185,6 @@
     <string name="top">Oben</string>
     <string name="ime_switch_mode_picker">Eingabemethodenauswahl anzeigen</string>
     <string name="magma">Magma</string>
+    <string name="backspace_hold_repeat_enable">Rücktaste: Halten, um wortweise zu Löschen</string>
+    <string name="backspace_hold_repeat_description">Löscht Wort für Wort bis Sie los lassen. Aus: löscht einzelnes Wort.</string>
 </resources>

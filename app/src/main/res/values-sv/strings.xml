@@ -185,4 +185,6 @@
     <string name="emoji_search_no_matches">Ingen emojimatchning</string>
     <string name="clipboard_search_hint">Sök i urklipp</string>
     <string name="clipboard_search_no_matches">Inga urklipp matchar</string>
+    <string name="backspace_hold_repeat_enable">Blanksteg: Håll inne för att fortsätta radera ord</string>
+    <string name="backspace_hold_repeat_description">Tar bort ord efter ord tills du släpper. När funktionen är avstängd tas ett ord bort om du håller knappen intryckt.</string>
 </resources>
